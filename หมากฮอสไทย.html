@@ -627,6 +627,69 @@ button { cursor:pointer; }
     80%,100% { content:'...'; }
 }
 
+.ai-assistant-tools {
+    width:100%;
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:8px;
+}
+
+.ai-assistant-tools button {
+    border:1px solid var(--border);
+    border-radius:10px;
+    padding:10px;
+    background:#fff;
+    color:var(--text);
+    font-size:.78rem;
+    font-weight:500;
+}
+
+.ai-assistant-tools button:hover {
+    background:#EFF6FF;
+    border-color:#93C5FD;
+}
+
+.ai-assistant-tools .assistant-primary {
+    background:#2563EB;
+    color:white;
+    border-color:#2563EB;
+}
+
+.ai-assistant-tools .assistant-primary:hover {
+    background:#1D4ED8;
+}
+
+.ai-hint-from {
+    box-shadow:inset 0 0 0 4px #3B82F6 !important;
+}
+
+.ai-hint-to {
+    background:#BBF7D0 !important;
+    box-shadow:inset 0 0 0 4px #10B981 !important;
+}
+
+.ai-hint-capture {
+    background:#FECACA !important;
+    box-shadow:inset 0 0 0 4px #EF4444 !important;
+}
+
+.ai-hint-label {
+    position:absolute;
+    z-index:8;
+    font-size:clamp(10px,2vw,14px);
+    font-weight:700;
+    color:white;
+    background:#1D4ED8;
+    border-radius:6px;
+    padding:2px 6px;
+    pointer-events:none;
+}
+
+.ai-assistant-tools button:disabled {
+    opacity:.5;
+    cursor:not-allowed;
+}
+
 @media(max-width:900px) {
     body { padding:15px; }
     .main-layout { grid-template-columns:1fr; }
@@ -721,6 +784,24 @@ button:focus-visible,input:focus-visible {
         <div class="board" id="board"></div>
     </div>
 
+    <div class="ai-assistant-tools">
+    <button class="assistant-primary" id="ai-hint-btn" onclick="aiAssistantHint()">
+        ✦ ให้ Groq แนะนำการเดิน
+    </button>
+
+    <button id="ai-play-btn" onclick="aiAssistantTakeover()">
+        ▶ ให้ Groq เล่นแทน
+    </button>
+
+    <button onclick="clearAIHint()">
+        ✕ ล้างคำแนะนำ
+    </button>
+
+    <button onclick="aiAnalyzeBoard()">
+        📊 วิเคราะห์กระดาน
+    </button>
+    </div>
+
     <div class="game-footer">
         <div class="game-hint" id="game-hint">เลือกหมากสีขาวเพื่อเริ่มเดิน</div>
         <div class="game-buttons">
@@ -728,6 +809,8 @@ button:focus-visible,input:focus-visible {
             <button class="btn btn-primary" onclick="resetGame()">เริ่มเกมใหม่</button>
         </div>
     </div>
+
+    
 
 </section>
 
@@ -992,6 +1075,323 @@ function getAllPossible(player, b) {
             .map(a => ({ from: a.from, list: a.list.filter(m => m.eat) }));
     }
     return all;
+}
+
+/* =====================================================
+GROQ AI ASSISTANT
+ไม่แก้ไขกติกาของ Board Engine
+===================================================== */
+
+let aiHintMove = null;
+let aiHintSequence = null;
+let aiAssistantBusy = false;
+
+/* สร้างรายการตาเดินที่ถูกกฎหมายจาก Engine เดิม */
+function getGroqAssistantCandidates() {
+    const successors = getSuccessors('p1', board);
+
+    return successors.map((s, index) => {
+        const first = s.sequence[0];
+        const last = s.sequence[s.sequence.length - 1];
+
+        const piece = board[first.from.r][first.from.c];
+        const captures = s.sequence.filter(x => x.to.eat).length;
+        const willPromote = !piece?.king && last.to.r === 0;
+
+        const safeAfter = !isPieceInDanger(
+            last.to.r,
+            last.to.c,
+            s.board,
+            'p1'
+        );
+
+        let description =
+            `${piece?.king ? 'ฮอส' : 'เบี้ย'} ` +
+            `(${first.from.r},${first.from.c}) → ` +
+            `(${last.to.r},${last.to.c})`;
+
+        if (captures > 0) {
+            description += ` กิน ${captures} ตัว`;
+        }
+
+        if (willPromote) {
+            description += ' เข้าฮอส';
+        }
+
+        description += safeAfter
+            ? ' ตำแหน่งปลอดภัย'
+            : ' มีความเสี่ยง';
+
+        return {
+            index,
+            description,
+            sequence: s.sequence
+        };
+    });
+}
+
+/* ขอคำแนะนำจาก Groq */
+async function requestGroqAssistant() {
+    if (gameOver || turn !== 'p1' || aiThinking || aiAssistantBusy) {
+        return null;
+    }
+
+    const candidates = getGroqAssistantCandidates();
+
+    if (!candidates.length) {
+        updateStatus('ไม่มีตาเดินที่ถูกกฎหมาย', 'warning');
+        return null;
+    }
+
+    aiAssistantBusy = true;
+
+    const hintButton = document.getElementById('ai-hint-btn');
+    const playButton = document.getElementById('ai-play-btn');
+
+    hintButton.disabled = true;
+    playButton.disabled = true;
+    hintButton.textContent = 'กำลังวิเคราะห์...';
+
+    setSourceBadge('● GROQ ANALYZING', false);
+
+    try {
+        const response = await fetch(APPS_SCRIPT_URL, {
+            method: 'POST',
+            redirect: 'follow',
+            headers: {
+                'Content-Type': 'text/plain;charset=utf-8'
+            },
+            body: JSON.stringify({
+                action: 'assist',
+                board: board,
+                candidateMoves: candidates.map(x => ({
+                    description: x.description
+                })),
+                lastEvent: lastPlayerEvent,
+                gameContext: getGameContextSnapshot(),
+                player: 'p1'
+            })
+        });
+
+        if (!response.ok) {
+            throw new Error('HTTP ' + response.status);
+        }
+
+        const result = await response.json();
+
+        if (
+            result.success !== true ||
+            !Number.isInteger(Number(result.index)) ||
+            Number(result.index) < 0 ||
+            Number(result.index) >= candidates.length
+        ) {
+            throw new Error(result.error || 'Groq ไม่สามารถเลือกตาเดินได้');
+        }
+
+        const selectedCandidate = candidates[Number(result.index)];
+
+        if (!selectedCandidate?.sequence?.length) {
+            throw new Error('ข้อมูลตาเดินไม่ถูกต้อง');
+        }
+
+        setSourceBadge(
+            result.keyUsed
+                ? `● GROQ (${result.keyUsed})`
+                : '● GROQ AI',
+            false
+        );
+
+        return selectedCandidate;
+
+    } catch (error) {
+        setSourceBadge('● GROQ ERROR', true);
+
+        appendChatMessage(
+            'ai',
+            'ไม่สามารถเชื่อมต่อ Groq AI ได้: ' + error.message
+        );
+
+        return null;
+
+    } finally {
+        aiAssistantBusy = false;
+
+        hintButton.disabled = false;
+        playButton.disabled = false;
+
+        hintButton.textContent = '✦ ให้ Groq แนะนำการเดิน';
+    }
+}
+
+/* ขอคำแนะนำและแสดงผลบนกระดาน */
+async function aiAssistantHint() {
+    if (aiAssistantBusy) return;
+
+    const candidate = await requestGroqAssistant();
+
+    if (!candidate) return;
+
+    aiHintSequence = candidate.sequence;
+    aiHintMove = candidate.sequence[0];
+
+    render();
+
+    appendChatMessage(
+        'ai',
+        'คำแนะนำ: ' + candidate.description +
+        '\nผมแสดงตำแหน่งที่แนะนำไว้บนกระดานแล้วครับ'
+    );
+
+    updateStatus('💡 Groq แสดงตำแหน่งการเดินที่แนะนำแล้ว', 'normal');
+}
+
+/* แสดงตำแหน่งคำแนะนำบนกระดาน */
+function applyAIHintEffects(cell, r, c) {
+    if (!aiHintSequence?.length) return;
+
+    const first = aiHintSequence[0];
+
+    if (first.from.r === r && first.from.c === c) {
+        cell.classList.add('ai-hint-from');
+
+        const label = document.createElement('div');
+        label.className = 'ai-hint-label';
+        label.textContent = 'ย้ายจาก';
+        cell.appendChild(label);
+    }
+
+    if (first.to.r === r && first.to.c === c) {
+        cell.classList.add('ai-hint-to');
+
+        const label = document.createElement('div');
+        label.className = 'ai-hint-label';
+        label.textContent = 'ไปที่นี่';
+        cell.appendChild(label);
+    }
+
+    if (
+        first.to.eat &&
+        first.to.eat.r === r &&
+        first.to.eat.c === c
+    ) {
+        cell.classList.add('ai-hint-capture');
+
+        const label = document.createElement('div');
+        label.className = 'ai-hint-label';
+        label.textContent = 'กิน';
+        cell.appendChild(label);
+    }
+}
+
+/* ล้างคำแนะนำ */
+function clearAIHint() {
+    aiHintMove = null;
+    aiHintSequence = null;
+    render();
+
+    updateStatus(
+        turn === 'p1'
+            ? '🟢 ตาของคุณ · สีขาว'
+            : '🔴 ตาของฝ่ายตรงข้าม',
+        turn === 'p1' ? 'normal' : 'red'
+    );
+}
+
+/* ให้ Groq เล่นแทนฝ่ายขาว */
+async function aiAssistantTakeover() {
+    if (aiAssistantBusy || gameOver || turn !== 'p1') return;
+
+    let sequence = aiHintSequence;
+
+    if (!sequence?.length) {
+        const candidate = await requestGroqAssistant();
+
+        if (!candidate) return;
+
+        sequence = candidate.sequence;
+    }
+
+    if (!sequence?.length) return;
+
+    clearAIHint();
+
+    playAssistantSequence(sequence, 0);
+}
+
+/* เล่นลำดับการเดินของฝ่ายขาว */
+function playAssistantSequence(sequence, index) {
+    if (gameOver) return;
+
+    if (index >= sequence.length) {
+        selected = null;
+        isMultiJumping = false;
+        turn = 'p2';
+
+        if (checkGameOver()) return;
+
+        updateStatus(
+            gameMode === 'BOT'
+                ? '🔴 BOT กำลังวิเคราะห์...'
+                : '🔴 Groq AI กำลังคิดตาเดิน...',
+            'red'
+        );
+
+        aiThinking = true;
+        render();
+
+        aiStepTimer = setTimeout(aiPlay, 550);
+        return;
+    }
+
+    const step = sequence[index];
+
+    const jumping = executeMove(
+        step.from,
+        step.to,
+        board,
+        true
+    );
+
+    if (!jumping && index < sequence.length - 1) {
+        appendChatMessage(
+            'ai',
+            'หยุดลำดับการเดิน เนื่องจาก Engine ตรวจสอบแล้วว่าเดินต่อไม่ได้'
+        );
+
+        turn = 'p2';
+        selected = null;
+        isMultiJumping = false;
+
+        if (!checkGameOver()) {
+            aiThinking = true;
+            aiStepTimer = setTimeout(aiPlay, 550);
+        }
+
+        render();
+        return;
+    }
+
+    render();
+
+    aiStepTimer = setTimeout(
+        () => playAssistantSequence(sequence, index + 1),
+        450
+    );
+}
+
+/* วิเคราะห์สถานการณ์กระดาน */
+async function aiAnalyzeBoard() {
+    if (gameMode === 'BOT') {
+        appendChatMessage(
+            'ai',
+            localBotChat('วิเคราะห์สถานการณ์ตอนนี้')
+        );
+        return;
+    }
+
+    const input = document.getElementById('chat-input');
+    input.value = 'วิเคราะห์สถานการณ์ปัจจุบัน ประเมินความได้เปรียบ ความเสี่ยง และแนะนำแผนการเดิน';
+    sendUserChat();
 }
 
 function addBoardEffect(r, c, text, duration) {
@@ -1652,6 +2052,7 @@ function render() {
             if (lastMove && lastMove.from.r === r && lastMove.from.c === c) cell.classList.add('last-from');
             if (lastMove && lastMove.to.r === r && lastMove.to.c === c) cell.classList.add('last-to');
             if (selected?.r === r && selected?.c === c) cell.classList.add('selected-cell');
+            applyAIHintEffects(cell, r, c);
 
             const p = board[r][c];
             if (p) {

@@ -789,7 +789,7 @@ button:focus-visible,input:focus-visible {
         ✦ ให้ Groq แนะนำการเดิน
     </button>
 
-    <button id="ai-play-btn" onclick="aiAssistantTakeover()">
+    <button id="ai-play-btn" onclick="toggleAIAutoPlay()">
         ▶ ให้ Groq เล่นแทน
     </button>
 
@@ -809,8 +809,6 @@ button:focus-visible,input:focus-visible {
             <button class="btn btn-primary" onclick="resetGame()">เริ่มเกมใหม่</button>
         </div>
     </div>
-
-    
 
 </section>
 
@@ -1085,6 +1083,14 @@ GROQ AI ASSISTANT
 let aiHintMove = null;
 let aiHintSequence = null;
 let aiAssistantBusy = false;
+// สถานะ AI เล่นแทนฝ่ายขาว
+let aiAutoPlay = false;
+let aiAutoPlayStopRequested = false;
+let aiAutoPlaySequenceActive = false;
+let aiAutoPlayTimer = null;
+let aiAutoPlayRequestId = 0;
+let aiAssistantRequestId = 0;
+let aiAssistantController = null;
 
 /* สร้างรายการตาเดินที่ถูกกฎหมายจาก Engine เดิม */
 function getGroqAssistantCandidates() {
@@ -1131,8 +1137,13 @@ function getGroqAssistantCandidates() {
 }
 
 /* ขอคำแนะนำจาก Groq */
-async function requestGroqAssistant() {
-    if (gameOver || turn !== 'p1' || aiThinking || aiAssistantBusy) {
+async function requestGroqAssistant(allowThinking = false) {
+    if (
+        gameOver ||
+        turn !== 'p1' ||
+        (!allowThinking && aiThinking) ||
+        aiAssistantBusy
+    ) {
         return null;
     }
 
@@ -1143,15 +1154,16 @@ async function requestGroqAssistant() {
         return null;
     }
 
+    const requestId = ++aiAssistantRequestId;
+    const controller = new AbortController();
+
+    aiAssistantController = controller;
     aiAssistantBusy = true;
 
     const hintButton = document.getElementById('ai-hint-btn');
-    const playButton = document.getElementById('ai-play-btn');
 
-    hintButton.disabled = true;
-    playButton.disabled = true;
+    updateAIAssistantButtons();
     hintButton.textContent = 'กำลังวิเคราะห์...';
-
     setSourceBadge('● GROQ ANALYZING', false);
 
     try {
@@ -1161,6 +1173,7 @@ async function requestGroqAssistant() {
             headers: {
                 'Content-Type': 'text/plain;charset=utf-8'
             },
+            signal: controller.signal,
             body: JSON.stringify({
                 action: 'assist',
                 board: board,
@@ -1178,6 +1191,10 @@ async function requestGroqAssistant() {
         }
 
         const result = await response.json();
+
+        if (requestId !== aiAssistantRequestId) {
+            return null;
+        }
 
         if (
             result.success !== true ||
@@ -1204,32 +1221,60 @@ async function requestGroqAssistant() {
         return selectedCandidate;
 
     } catch (error) {
-        setSourceBadge('● GROQ ERROR', true);
+        if (requestId !== aiAssistantRequestId) {
+            return null;
+        }
 
-        appendChatMessage(
-            'ai',
-            'ไม่สามารถเชื่อมต่อ Groq AI ได้: ' + error.message
-        );
+        if (error.name !== 'AbortError') {
+            setSourceBadge('● GROQ ERROR', true);
+
+            appendChatMessage(
+                'ai',
+                'ไม่สามารถเชื่อมต่อ Groq AI ได้: ' + error.message
+            );
+        }
 
         return null;
 
     } finally {
-        aiAssistantBusy = false;
+        if (requestId === aiAssistantRequestId) {
+            aiAssistantBusy = false;
+            aiAssistantController = null;
 
-        hintButton.disabled = false;
-        playButton.disabled = false;
+            updateAIAssistantButtons();
+            hintButton.textContent = '✦ ให้ Groq แนะนำการเดิน';
+        }
+    }
+}
 
-        hintButton.textContent = '✦ ให้ Groq แนะนำการเดิน';
+function updateAIAssistantButtons() {
+    const hintButton = document.getElementById('ai-hint-btn');
+    const playButton = document.getElementById('ai-play-btn');
+
+    if (!hintButton || !playButton) return;
+
+    hintButton.disabled = aiAssistantBusy || aiAutoPlay;
+
+    playButton.disabled = false;
+
+    if (aiAutoPlayStopRequested) {
+        playButton.textContent = 'กำลังหยุด AI...';
+    } else if (aiAutoPlay) {
+        playButton.textContent = '■ หยุด AI';
+    } else {
+        playButton.textContent = '▶ ให้ Groq เล่นแทน';
     }
 }
 
 /* ขอคำแนะนำและแสดงผลบนกระดาน */
 async function aiAssistantHint() {
-    if (aiAssistantBusy) return;
+    if (aiAssistantBusy || aiAutoPlay || gameOver || turn !== 'p1' || aiThinking) {
+        return;
+    }
 
-    const candidate = await requestGroqAssistant();
+    const candidate = await requestGroqAssistant(false);
 
-    if (!candidate) return;
+    if (!candidate || gameOver || turn !== 'p1') return;
 
     aiHintSequence = candidate.sequence;
     aiHintMove = candidate.sequence[0];
@@ -1284,10 +1329,12 @@ function applyAIHintEffects(cell, r, c) {
 }
 
 /* ล้างคำแนะนำ */
-function clearAIHint() {
+function clearAIHint(resetStatus = true) {
     aiHintMove = null;
     aiHintSequence = null;
     render();
+
+    if (!resetStatus || gameOver) return;
 
     updateStatus(
         turn === 'p1'
@@ -1297,37 +1344,168 @@ function clearAIHint() {
     );
 }
 
-/* ให้ Groq เล่นแทนฝ่ายขาว */
-async function aiAssistantTakeover() {
-    if (aiAssistantBusy || gameOver || turn !== 'p1') return;
+/* =====================================================
+GROQ AUTO PLAY
+เล่นแทนฝ่ายขาวต่อเนื่องจนกว่าจะกดหยุด
+===================================================== */
 
-    let sequence = aiHintSequence;
-
-    if (!sequence?.length) {
-        const candidate = await requestGroqAssistant();
-
-        if (!candidate) return;
-
-        sequence = candidate.sequence;
+function toggleAIAutoPlay() {
+    if (aiAutoPlay) {
+        stopAIAutoPlay();
+    } else {
+        startAIAutoPlay();
     }
-
-    if (!sequence?.length) return;
-
-    clearAIHint();
-
-    playAssistantSequence(sequence, 0);
 }
 
-/* เล่นลำดับการเดินของฝ่ายขาว */
-function playAssistantSequence(sequence, index) {
-    if (gameOver) return;
+function startAIAutoPlay() {
+    if (gameOver || turn !== 'p1' || aiThinking || aiAssistantBusy) {
+        updateStatus('⚠️ ต้องเริ่มจากตาของฝ่ายขาวก่อน', 'warning');
+        return;
+    }
 
+    aiAutoPlay = true;
+    aiAutoPlayStopRequested = false;
+    aiAutoPlaySequenceActive = false;
+    aiAutoPlayRequestId++;
+
+    clearAIHint(false);
+
+    updateAIAssistantButtons();
+
+    appendChatMessage(
+        'ai',
+        'เริ่มโหมด AI เล่นแทนแล้วครับ ผมจะควบคุมฝ่ายขาวต่อเนื่อง ส่วนฝ่ายแดงยังเล่นตามโหมดที่คุณเลือก'
+    );
+
+    runAIAutoPlay();
+}
+
+function stopAIAutoPlay() {
+    if (!aiAutoPlay) return;
+
+    aiAutoPlayStopRequested = true;
+    updateAIAssistantButtons();
+
+    // ถ้ากำลังรอ Groq เลือกตาเดิน ให้ยกเลิกคำขอได้ทันที
+    if (aiAssistantBusy && !aiAutoPlaySequenceActive && turn === 'p1') {
+        aiAssistantRequestId++;
+
+        if (aiAssistantController) {
+            aiAssistantController.abort();
+            aiAssistantController = null;
+        }
+
+        aiAssistantBusy = false;
+        aiThinking = false;
+
+        finishAIAutoPlayStop();
+        return;
+    }
+
+    // ถ้ากำลังเดินอยู่ ให้เดินจนจบลำดับก่อน
+    // ถ้าเป็นตาฝ่ายแดง ให้รอฝ่ายแดงเดินจบก่อนเช่นกัน
+    if (aiAutoPlaySequenceActive || turn === 'p2') {
+        updateStatus('⏳ กำลังจบตาเดินปัจจุบันก่อนหยุด AI...', 'warning');
+        return;
+    }
+
+    finishAIAutoPlayStop();
+}
+
+function finishAIAutoPlayStop() {
+    aiAutoPlay = false;
+    aiAutoPlayStopRequested = false;
+    aiAutoPlaySequenceActive = false;
+
+    clearTimeout(aiAutoPlayTimer);
+    aiAutoPlayTimer = null;
+
+    aiThinking = false;
+    selected = null;
+    isMultiJumping = false;
+
+    updateAIAssistantButtons();
+
+    if (!gameOver) {
+        if (turn === 'p1') {
+            updateStatus('🟢 หยุด AI แล้ว · ตาของฝ่ายขาว', 'normal');
+            document.getElementById('game-hint').textContent =
+                'AI หยุดทำงานแล้ว เลือกหมากสีขาวเพื่อเดินต่อ';
+        } else {
+            updateStatus('🔴 หยุด AI แล้ว · ตาของฝ่ายแดง', 'red');
+        }
+
+        render();
+    }
+
+    appendChatMessage('ai', 'หยุดโหมด AI เล่นแทนเรียบร้อยแล้วครับ');
+}
+
+async function runAIAutoPlay() {
+    if (
+        !aiAutoPlay ||
+        aiAutoPlayStopRequested ||
+        gameOver ||
+        turn !== 'p1'
+    ) {
+        return;
+    }
+
+    const requestId = aiAutoPlayRequestId;
+
+    aiThinking = true;
+    updateStatus('🧠 Groq กำลังเลือกตาเดินฝ่ายขาว...', 'warning');
+    document.getElementById('game-hint').textContent =
+        'Groq กำลังวิเคราะห์และเลือกตาเดินแทนคุณ';
+
+    render();
+
+    // allowThinking = true เพราะโหมด Auto Play ล็อกการคลิกของผู้เล่นอยู่
+    const candidate = await requestGroqAssistant(true);
+
+    if (
+        !aiAutoPlay ||
+        aiAutoPlayStopRequested ||
+        requestId !== aiAutoPlayRequestId ||
+        gameOver
+    ) {
+        if (aiAutoPlayStopRequested) {
+            finishAIAutoPlayStop();
+        }
+        return;
+    }
+
+    if (!candidate?.sequence?.length) {
+        aiThinking = false;
+        stopAIAutoPlay();
+        return;
+    }
+
+    clearAIHint(false);
+
+    aiAutoPlaySequenceActive = true;
+    playAutoSequence(candidate.sequence, 0, requestId);
+}
+
+function playAutoSequence(sequence, index, requestId) {
+    if (
+        !aiAutoPlay ||
+        requestId !== aiAutoPlayRequestId ||
+        gameOver
+    ) {
+        return;
+    }
+
+    // เดินครบทุกขั้น รวมถึงการกินต่อเนื่องแล้ว
     if (index >= sequence.length) {
         selected = null;
         isMultiJumping = false;
+        aiAutoPlaySequenceActive = false;
         turn = 'p2';
 
         if (checkGameOver()) return;
+
+        aiThinking = true;
 
         updateStatus(
             gameMode === 'BOT'
@@ -1336,10 +1514,18 @@ function playAssistantSequence(sequence, index) {
             'red'
         );
 
-        aiThinking = true;
+        document.getElementById('game-hint').textContent =
+            'ฝ่ายแดงกำลังเดิน';
+
         render();
 
-        aiStepTimer = setTimeout(aiPlay, 550);
+        // แม้กดหยุดระหว่างฝ่ายขาวเดิน ก็ให้ฝ่ายแดงเดินจบก่อน
+        aiAutoPlayTimer = setTimeout(() => {
+            if (!gameOver && turn === 'p2') {
+                aiPlay();
+            }
+        }, 550);
+
         return;
     }
 
@@ -1355,28 +1541,34 @@ function playAssistantSequence(sequence, index) {
     if (!jumping && index < sequence.length - 1) {
         appendChatMessage(
             'ai',
-            'หยุดลำดับการเดิน เนื่องจาก Engine ตรวจสอบแล้วว่าเดินต่อไม่ได้'
+            'ลำดับการเดินสิ้นสุดก่อนกำหนด เนื่องจาก Engine ไม่อนุญาตให้เดินต่อ'
         );
 
-        turn = 'p2';
         selected = null;
         isMultiJumping = false;
+        aiAutoPlaySequenceActive = false;
+        turn = 'p2';
 
-        if (!checkGameOver()) {
-            aiThinking = true;
-            aiStepTimer = setTimeout(aiPlay, 550);
-        }
+        if (checkGameOver()) return;
 
+        aiThinking = true;
         render();
+
+        aiAutoPlayTimer = setTimeout(() => {
+            if (!gameOver && turn === 'p2') {
+                aiPlay();
+            }
+        }, 550);
+
         return;
     }
 
     render();
 
-    aiStepTimer = setTimeout(
-        () => playAssistantSequence(sequence, index + 1),
-        450
-    );
+    // ไม่ตรวจคำขอหยุดตรงนี้ เพราะต้องให้การกินต่อเนื่องจบก่อน
+    aiAutoPlayTimer = setTimeout(() => {
+        playAutoSequence(sequence, index + 1, requestId);
+    }, 450);
 }
 
 /* วิเคราะห์สถานการณ์กระดาน */
@@ -1641,6 +1833,7 @@ function clearPendingTimers() {
     clearTimeout(chatTimer);
     clearTimeout(aiStepTimer);
     clearTimeout(botChatTimer);
+    clearTimeout(aiAutoPlayTimer);
 }
 
 function finishGame(winner, labelText) {
@@ -1650,6 +1843,21 @@ function finishGame(winner, labelText) {
     selected = null;
     isMultiJumping = false;
     clearPendingTimers();
+
+    aiAutoPlay = false;
+    aiAutoPlayStopRequested = false;
+    aiAutoPlaySequenceActive = false;
+    aiAutoPlayRequestId++;
+    aiAssistantRequestId++;
+    if (aiAssistantController) {
+        aiAssistantController.abort();
+        aiAssistantController = null;
+    }
+    aiAssistantBusy = false;
+    clearTimeout(aiAutoPlayTimer);
+    aiAutoPlayTimer = null;
+    updateAIAssistantButtons();
+
     pushEventLog(`จบเกม: ${labelText}`);
 
     updateStatus(
@@ -1712,6 +1920,7 @@ function handleCellClick(r, c) {
     } else if (selected) {
         const m = selected.moves.find(x => x.r === r && x.c === c);
         if (m) {
+            clearAIHint(false);
             if (!m.eat) playerChainCaptures = 0;
             const jumping = executeMove({ r: selected.r, c: selected.c }, m, board, true);
             if (jumping) {
@@ -1745,24 +1954,68 @@ function handleCellClick(r, c) {
 
 function playSequence(seq, index = 0, sourceLabel = '') {
     if (gameOver) return;
+
     if (!seq || index >= seq.length) {
         aiThinking = false;
         turn = 'p1';
+
         if (checkGameOver()) return;
 
         playTone('turn');
+
+        // ถ้าอยู่ในโหมด Auto Play ให้กลับไปให้ Groq ควบคุมฝ่ายขาว
+        if (aiAutoPlay) {
+            if (aiAutoPlayStopRequested) {
+                finishAIAutoPlayStop();
+                return;
+            }
+
+            aiThinking = true;
+
+            updateStatus(
+                '🧠 Groq กำลังเลือกตาเดินฝ่ายขาว...',
+                'warning'
+            );
+
+            document.getElementById('game-hint').textContent =
+                'ฝ่ายแดงเดินเสร็จแล้ว · Groq กำลังเลือกตาถัดไป';
+
+            render();
+
+            aiAutoPlayTimer = setTimeout(() => {
+                if (aiAutoPlay && !aiAutoPlayStopRequested && !gameOver) {
+                    runAIAutoPlay();
+                }
+            }, 350);
+
+            return;
+        }
+
         updateStatus('🟢 ตาของคุณ · สีขาว', 'normal');
+
         document.getElementById('game-hint').textContent = sourceLabel
             ? `ตาเดินล่าสุด: ${sourceLabel} · เลือกหมากสีขาวเพื่อเดิน`
             : 'เลือกหมากสีขาวเพื่อเดิน';
+
         render();
         return;
     }
 
     executeMove(seq[index].from, seq[index].to, board, true);
-    updateStatus(sourceLabel ? `🔴 ${sourceLabel} กำลังเดิน...` : '🔴 ฝ่ายตรงข้ามกำลังเดิน...', 'red');
+
+    updateStatus(
+        sourceLabel
+            ? `🔴 ${sourceLabel} กำลังเดิน...`
+            : '🔴 ฝ่ายตรงข้ามกำลังเดิน...',
+        'red'
+    );
+
     render();
-    aiStepTimer = setTimeout(() => playSequence(seq, index + 1, sourceLabel), 450);
+
+    aiStepTimer = setTimeout(
+        () => playSequence(seq, index + 1, sourceLabel),
+        450
+    );
 }
 
 function aiPlay() {
@@ -1820,7 +2073,11 @@ function aiPlay() {
         ) {
             const keyLabel = res.keyUsed ? `● GROQ (${res.keyUsed})` : '● GROQ AI';
             setSourceBadge(keyLabel, false);
-            playSequence(succs[index].sequence, 0, `Groq AI (${res.keyUsed || 'API'})`);
+            playSequence(
+                succs[index].sequence,
+                0,
+                `Groq AI (${res.keyUsed || 'API'})`
+            );
         } else {
             const reason = res?.error ? ` (${res.error})` : '';
             setSourceBadge('● BOT FALLBACK', true);
@@ -2112,6 +2369,20 @@ function resetGame() {
     lastAiEvent = 'ยังไม่เดิน';
     recentEvents = ['เริ่มเกมใหม่'];
 
+    aiAutoPlay = false;
+    aiAutoPlayStopRequested = false;
+    aiAutoPlaySequenceActive = false;
+    aiAutoPlayRequestId++;
+    aiAssistantRequestId++;
+    if (aiAssistantController) {
+        aiAssistantController.abort();
+        aiAssistantController = null;
+    }
+    aiAssistantBusy = false;
+    clearTimeout(aiAutoPlayTimer);
+    aiAutoPlayTimer = null;
+    updateAIAssistantButtons();
+
     setSourceBadge(gameMode === 'BOT' ? '● BOT ENGINE' : '● GROQ READY', false);
     updateStatus('🟢 ตาของคุณ · สีขาว', 'normal');
     document.getElementById('game-hint').textContent = 'เลือกหมากสีขาวเพื่อเริ่มเดิน';
@@ -2125,6 +2396,7 @@ function undoUnavailable() {
 
 initBoard();
 render();
+updateAIAssistantButtons();
 </script>
 </body>
 </html>

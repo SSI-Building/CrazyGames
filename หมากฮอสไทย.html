@@ -1,225 +1,880 @@
 <!DOCTYPE html>
 <html lang="th">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Thai Checkers - Modern Pro</title>
-    <style>
-        :root {
-            --bg-gradient: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
-            --board-dark: #2c3e50;
-            --board-light: #ecf0f1;
-            --p1-color: #ffffff;
-            --p2-color: #e74c3c;
-            --accent: #f1c40f;
-            --glass: rgba(255, 255, 255, 0.1);
-            --shadow: 0 10px 30px rgba(0,0,0,0.5);
-        }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#111827">
+<title>Thai Checkers | Professional Edition</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 
-        body {
-            background: var(--bg-gradient);
-            color: white;
-            font-family: 'Prompt', 'Segoe UI', sans-serif;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            min-height: 100vh;
-            margin: 0;
-            padding: 20px;
-        }
+<style>
+:root {
+    --bg:#F1F5F9;
+    --surface:#FFFFFF;
+    --surface-2:#F8FAFC;
+    --text:#172033;
+    --muted:#64748B;
+    --border:#E2E8F0;
+    --primary:#2563EB;
+    --green:#10B981;
+    --red:#EF4444;
+    --gold:#F59E0B;
+    --dark-square:#334155;
+    --light-square:#E2E8F0;
+    --shadow:0 12px 35px rgba(15,23,42,.07);
+}
 
-        .game-container {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 20px;
-            backdrop-filter: blur(10px);
-            background: var(--glass);
-            padding: 30px;
-            border-radius: 20px;
-            border: 1px solid rgba(255,255,255,0.1);
-            box-shadow: var(--shadow);
-        }
+*, *::before, *::after { box-sizing:border-box; }
 
-        .dashboard {
-            display: flex;
-            justify-content: space-between;
-            width: 100%;
-            max-width: 520px;
-            margin-bottom: 10px;
-        }
+body {
+    margin:0;
+    min-height:100vh;
+    padding:24px;
+    background:var(--bg);
+    color:var(--text);
+    font-family:'Prompt',sans-serif;
+}
 
-        .stat-box {
-            text-align: center;
-            background: rgba(0,0,0,0.3);
-            padding: 10px 20px;
-            border-radius: 12px;
-            border-bottom: 3px solid transparent;
-        }
-        .stat-box.active { border-color: var(--accent); }
-        .stat-label { font-size: 0.8rem; opacity: 0.7; text-transform: uppercase; }
-        .stat-value { font-size: 1.5rem; font-weight: bold; }
+button,input { font:inherit; }
+button { cursor:pointer; }
 
-        h2 { margin: 0; font-weight: 300; letter-spacing: 2px; }
+.app {
+    max-width:1180px;
+    margin:auto;
+}
 
-        #status {
-            font-size: 1.2rem;
-            color: var(--accent);
-            font-weight: 500;
-            height: 30px;
-            text-shadow: 0 2px 4px rgba(0,0,0,0.3);
-        }
+.topbar {
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:16px;
+    margin-bottom:22px;
+    flex-wrap:wrap;
+}
 
-        .board {
-            display: grid;
-            grid-template-columns: repeat(8, 65px);
-            border: 8px solid #222;
-            border-radius: 8px;
-            overflow: hidden;
-            box-shadow: 0 20px 50px rgba(0,0,0,0.6);
-        }
+.brand {
+    display:flex;
+    align-items:center;
+    gap:12px;
+}
 
-        .cell {
-            width: 65px;
-            height: 65px;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            position: relative;
-            cursor: pointer;
-            transition: 0.2s;
-        }
+.brand-icon {
+    width:46px;
+    height:46px;
+    display:grid;
+    place-items:center;
+    border-radius:14px;
+    background:#1E293B;
+    color:white;
+    font-size:25px;
+}
 
-        .dark { background: var(--board-dark); }
-        .light { background: var(--board-light); }
-        .cell:hover { opacity: 0.9; }
+.brand h1 {
+    font-size:1.25rem;
+    margin:0;
+    font-weight:700;
+}
 
-        .piece {
-            width: 50px;
-            height: 50px;
-            border-radius: 50%;
-            z-index: 5;
-            position: relative;
-            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-            box-shadow: 0 6px 0 rgba(0,0,0,0.3);
-        }
+.brand p {
+    margin:2px 0 0;
+    color:var(--muted);
+    font-size:.78rem;
+}
 
-        .p1 { 
-            background: radial-gradient(circle at 30% 30%, #fff, #bdc3c7);
-            border: 1px solid #999;
-        }
-        .p2 { 
-            background: radial-gradient(circle at 30% 30%, #ff7675, #d63031);
-            border: 1px solid #a22;
-        }
+.top-actions {
+    display:flex;
+    gap:8px;
+    align-items:center;
+}
 
-        .king::after {
-            content: '👑';
-            font-size: 24px;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            height: 100%;
-            filter: drop-shadow(0 2px 2px rgba(0,0,0,0.5));
-        }
+.btn {
+    border:1px solid var(--border);
+    background:white;
+    color:var(--text);
+    border-radius:10px;
+    padding:9px 15px;
+    font-size:.83rem;
+    font-weight:500;
+    transition:.2s;
+}
 
-        .selected {
-            transform: translateY(-5px) scale(1.1);
-            box-shadow: 0 15px 20px rgba(0,0,0,0.4);
-            filter: brightness(1.2);
-            outline: 3px solid var(--accent);
-            outline-offset: 2px;
-        }
+.btn:hover { background:#F8FAFC; transform:translateY(-1px); }
 
-        .must-eat {
-            animation: pulse 1s infinite ease-in-out;
-            border: 3px solid var(--accent) !important;
-        }
+.btn-primary {
+    background:var(--primary);
+    color:white;
+    border-color:var(--primary);
+}
 
-        @keyframes pulse {
-            0% { box-shadow: 0 0 0 0 rgba(241, 196, 15, 0.7); }
-            70% { box-shadow: 0 0 0 15px rgba(241, 196, 15, 0); }
-            100% { box-shadow: 0 0 0 0 rgba(241, 196, 15, 0); }
-        }
+.btn-primary:hover { background:#1D4ED8; }
 
-        .hint {
-            width: 20px;
-            height: 20px;
-            background: rgba(46, 204, 113, 0.6);
-            border-radius: 50%;
-            position: absolute;
-            border: 2px solid white;
-            box-shadow: 0 0 10px rgba(0,0,0,0.5);
-            animation: fadeIn 0.3s;
-        }
+.main-layout {
+    display:grid;
+    grid-template-columns:minmax(0,1.5fr) minmax(300px,.85fr);
+    gap:20px;
+    align-items:stretch;
+}
 
-        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+.panel {
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:20px;
+    box-shadow:var(--shadow);
+}
 
-        button {
-            margin-top: 10px;
-            padding: 12px 40px;
-            cursor: pointer;
-            background: #2ecc71;
-            color: white;
-            border: none;
-            font-weight: bold;
-            border-radius: 50px;
-            font-size: 1rem;
-            transition: all 0.3s;
-            box-shadow: 0 4px 15px rgba(46, 204, 113, 0.4);
-            text-transform: uppercase;
-            letter-spacing: 1px;
-        }
+.game-panel {
+    padding:22px;
+    display:flex;
+    flex-direction:column;
+    gap:18px;
+    align-items:center;
+    min-width:0;
+}
 
-        button:hover {
-            background: #27ae60;
-            transform: translateY(-2px);
-            box-shadow: 0 6px 20px rgba(46, 204, 113, 0.6);
-        }
+.game-heading {
+    width:100%;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+    flex-wrap:wrap;
+}
 
-        button:active { transform: translateY(0); }
+.game-heading h2 {
+    margin:0;
+    font-size:1.2rem;
+}
 
-        .footer {
-            margin-top: 20px;
-            font-size: 0.8rem;
-            opacity: 0.5;
-        }
-    </style>
+.mode-switch {
+    display:flex;
+    padding:4px;
+    background:#F1F5F9;
+    border-radius:11px;
+    gap:3px;
+}
+
+.mode-btn {
+    border:0;
+    padding:7px 13px;
+    border-radius:8px;
+    background:transparent;
+    color:var(--muted);
+    font-size:.8rem;
+}
+
+.mode-btn.active {
+    background:white;
+    color:var(--primary);
+    font-weight:600;
+    box-shadow:0 2px 5px rgba(0,0,0,.08);
+}
+
+.players {
+    width:100%;
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:12px;
+}
+
+.player-card {
+    padding:12px 14px;
+    border:1px solid var(--border);
+    background:var(--surface-2);
+    border-radius:13px;
+    display:flex;
+    align-items:center;
+    gap:11px;
+    transition:.2s;
+}
+
+.player-card.active {
+    border-color:var(--green);
+    background:#ECFDF5;
+}
+
+.player-card.opponent.active {
+    border-color:var(--red);
+    background:#FEF2F2;
+}
+
+.avatar {
+    width:38px;
+    height:38px;
+    border-radius:50%;
+    display:grid;
+    place-items:center;
+    font-size:19px;
+    background:white;
+    border:1px solid var(--border);
+}
+
+.player-info { flex:1; min-width:0; }
+
+.player-name {
+    font-size:.82rem;
+    font-weight:600;
+}
+
+.player-sub {
+    font-size:.7rem;
+    color:var(--muted);
+}
+
+.player-count {
+    font-size:1.3rem;
+    font-weight:700;
+    font-variant-numeric:tabular-nums;
+}
+
+.status {
+    width:100%;
+    padding:11px 14px;
+    text-align:center;
+    border-radius:11px;
+    font-size:.85rem;
+    font-weight:600;
+    background:#ECFDF5;
+    color:#047857;
+    border:1px solid #A7F3D0;
+}
+
+.status.red {
+    background:#FEF2F2;
+    color:#B91C1C;
+    border-color:#FECACA;
+}
+
+.status.warning {
+    background:#FFFBEB;
+    color:#B45309;
+    border-color:#FDE68A;
+}
+
+.status.over {
+    background:#EFF6FF;
+    color:#1D4ED8;
+    border-color:#BFDBFE;
+}
+
+.board-wrap {
+    width:100%;
+    display:flex;
+    justify-content:center;
+    padding:4px;
+}
+
+.board {
+    display:grid;
+    grid-template-columns:repeat(8,minmax(0,1fr));
+    width:min(100%,520px);
+    aspect-ratio:1;
+    border:6px solid #1E293B;
+    border-radius:10px;
+    overflow:hidden;
+    box-shadow:0 12px 30px rgba(0,0,0,.15);
+    user-select:none;
+}
+
+.cell {
+    aspect-ratio:1;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    position:relative;
+    cursor:pointer;
+    min-width:0;
+}
+
+.cell.light { background:var(--light-square); }
+.cell.dark { background:var(--dark-square); }
+
+.cell.last-from {
+    box-shadow:inset 0 0 0 3px #FBBF24;
+}
+
+.cell.last-to {
+    background:#64748B;
+    box-shadow:inset 0 0 0 4px #FBBF24;
+}
+
+.cell.selected-cell {
+    background:#475569;
+    box-shadow:inset 0 0 0 4px #F59E0B;
+}
+
+.piece {
+    width:76%;
+    height:76%;
+    border-radius:50%;
+    position:relative;
+    z-index:2;
+    pointer-events:none;
+    transition:transform .18s;
+    box-shadow:0 4px 0 rgba(0,0,0,.35),0 5px 9px rgba(0,0,0,.18);
+}
+
+.piece.p1 {
+    background:radial-gradient(circle at 30% 25%,#FFFFFF,#CBD5E1);
+    border:2px solid #94A3B8;
+}
+
+.piece.p2 {
+    background:radial-gradient(circle at 30% 25%,#FCA5A5,#DC2626);
+    border:2px solid #991B1B;
+}
+
+.piece.king::after {
+    content:'👑';
+    position:absolute;
+    inset:0;
+    display:grid;
+    place-items:center;
+    font-size:clamp(15px,3.3vw,25px);
+    filter:drop-shadow(0 1px 1px rgba(0,0,0,.45));
+}
+
+.piece.selected {
+    transform:translateY(-5px) scale(1.08);
+    outline:3px solid #FBBF24;
+    outline-offset:3px;
+}
+
+.piece.must-eat {
+    outline:3px solid #F59E0B;
+    outline-offset:2px;
+    animation:pulse 1s infinite ease-in-out;
+}
+
+@keyframes pulse {
+    0% { box-shadow:0 0 0 0 rgba(245,158,11,.65); }
+    70% { box-shadow:0 0 0 12px rgba(245,158,11,0); }
+    100% { box-shadow:0 0 0 0 rgba(245,158,11,0); }
+}
+
+.hint {
+    width:22%;
+    height:22%;
+    background:#10B981;
+    border:2px solid white;
+    border-radius:50%;
+    position:absolute;
+    z-index:4;
+    pointer-events:none;
+    box-shadow:0 2px 7px rgba(0,0,0,.3);
+}
+
+.capture-mark {
+    position:absolute;
+    inset:0;
+    display:grid;
+    place-items:center;
+    font-size:20px;
+    z-index:5;
+    pointer-events:none;
+    animation:pop .5s ease-out;
+}
+
+@keyframes pop {
+    from { transform:scale(.4); opacity:0; }
+    to { transform:scale(1); opacity:1; }
+}
+
+.game-footer {
+    width:100%;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    flex-wrap:wrap;
+    gap:10px;
+}
+
+.game-hint {
+    font-size:.73rem;
+    color:var(--muted);
+}
+
+.game-buttons { display:flex; gap:8px; }
+
+.chat-column {
+    position:relative;
+    min-width:0;
+    min-height:0;
+}
+
+.chat-panel {
+    position:absolute;
+    inset:0;
+    display:flex;
+    flex-direction:column;
+    overflow:hidden;
+}
+
+.chat-header {
+    flex-shrink:0;
+    padding:17px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+    border-bottom:1px solid var(--border);
+}
+
+.chat-heading {
+    display:flex;
+    align-items:center;
+    gap:10px;
+    min-width:0;
+}
+
+.ai-icon {
+    flex-shrink:0;
+    width:38px;
+    height:38px;
+    border-radius:12px;
+    background:#DBEAFE;
+    display:grid;
+    place-items:center;
+    font-size:20px;
+}
+
+.chat-title {
+    font-weight:600;
+    font-size:.9rem;
+}
+
+.chat-subtitle {
+    color:var(--muted);
+    font-size:.7rem;
+}
+
+.online-badge {
+    flex-shrink:0;
+    font-size:.68rem;
+    background:#ECFDF5;
+    color:#059669;
+    padding:5px 9px;
+    border-radius:20px;
+    white-space:nowrap;
+}
+
+.online-badge.fallback {
+    background:#FEF3C7;
+    color:#B45309;
+}
+
+.chat-container {
+    flex:1 1 auto;
+    display:flex;
+    flex-direction:column;
+    min-height:0;
+    overflow:hidden;
+}
+
+.chat-messages {
+    flex:1 1 0;
+    height:0;
+    min-height:0;
+    overflow-y:auto;
+    overflow-x:hidden;
+    padding:14px;
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+    background:var(--surface-2);
+    scroll-behavior:smooth;
+    overscroll-behavior:contain;
+    scrollbar-width:thin;
+}
+
+.chat-messages > * {
+    max-width:100%;
+    overflow-wrap:anywhere;
+}
+
+.msg {
+    max-width:88%;
+    padding:10px 13px;
+    border-radius:14px;
+    font-size:.82rem;
+    line-height:1.55;
+    white-space:pre-wrap;
+    overflow-wrap:anywhere;
+    animation:pop .2s ease-out;
+}
+
+.msg-ai {
+    align-self:flex-start;
+    background:white;
+    border:1px solid var(--border);
+    border-bottom-left-radius:4px;
+}
+
+.msg-user {
+    align-self:flex-end;
+    color:white;
+    background:var(--primary);
+    border-bottom-right-radius:4px;
+}
+
+.sender-tag {
+    display:block;
+    font-size:.68rem;
+    font-weight:600;
+    color:var(--primary);
+    margin-bottom:3px;
+}
+
+.msg-user .sender-tag { color:#DBEAFE; }
+
+.typing {
+    color:var(--muted);
+    font-size:.75rem;
+    animation:blink 1s infinite;
+}
+
+@keyframes blink { 50% { opacity:.4; } }
+
+.quick-replies {
+    flex-shrink:0;
+    display:flex;
+    align-items:center;
+    gap:8px;
+    padding:10px 12px;
+    overflow-x:auto;
+    overflow-y:hidden;
+    border-top:1px solid var(--border);
+    background:white;
+    scrollbar-width:thin;
+}
+
+.quick-chip {
+    flex:0 0 auto;
+    display:inline-flex;
+    align-items:center;
+    gap:4px;
+    white-space:nowrap;
+    padding:6px 12px;
+    background:#F1F5F9;
+    border:1px solid var(--border);
+    border-radius:20px;
+    font-size:.73rem;
+    line-height:1.25;
+    color:var(--text);
+    transition:.15s;
+}
+
+.quick-chip:hover {
+    background:#DBEAFE;
+    border-color:#93C5FD;
+}
+
+.chat-input-area {
+    flex-shrink:0;
+    display:flex;
+    align-items:center;
+    gap:8px;
+    padding:12px;
+    border-top:1px solid var(--border);
+    background:white;
+}
+
+.chat-input {
+    flex:1;
+    min-width:0;
+    padding:10px 13px;
+    border:1px solid var(--border);
+    border-radius:11px;
+    outline:none;
+    font-size:.8rem;
+    background:#F8FAFC;
+}
+
+.chat-input:focus { border-color:var(--primary); }
+
+.send-btn {
+    flex-shrink:0;
+    border:0;
+    border-radius:11px;
+    padding:10px 17px;
+    color:white;
+    background:var(--primary);
+    font-weight:600;
+    font-size:.8rem;
+}
+
+.send-btn:disabled { opacity:.5; cursor:not-allowed; }
+
+.chat-note {
+    flex-shrink:0;
+    text-align:center;
+    padding:8px;
+    font-size:.65rem;
+    color:var(--muted);
+    background:white;
+    border-top:1px solid #F1F5F9;
+}
+
+.thinking-dots::after {
+    content:'';
+    animation:dots 1.2s steps(4,end) infinite;
+}
+
+@keyframes dots {
+    0%,20% { content:''; }
+    40% { content:'.'; }
+    60% { content:'..'; }
+    80%,100% { content:'...'; }
+}
+
+@media(max-width:900px) {
+    body { padding:15px; }
+    .main-layout { grid-template-columns:1fr; }
+    .game-panel { max-width:650px; margin:auto; width:100%; }
+    .chat-column { max-width:650px; margin:auto; width:100%; height:480px; }
+    .chat-panel { position:relative; inset:auto; height:100%; }
+}
+
+@media(max-width:520px) {
+    body { padding:10px; }
+    .topbar { margin-bottom:12px; }
+    .brand h1 { font-size:1.05rem; }
+    .brand p { font-size:.68rem; }
+    .game-panel { padding:13px 10px; gap:13px; border-radius:15px; }
+    .game-heading { align-items:flex-start; flex-direction:column; }
+    .mode-switch { width:100%; }
+    .mode-btn { flex:1; }
+    .players { gap:7px; }
+    .player-card { padding:9px; gap:7px; }
+    .avatar { width:32px; height:32px; }
+    .player-name { font-size:.72rem; }
+    .player-sub { font-size:.62rem; }
+    .player-count { font-size:1.1rem; }
+    .board { border-width:4px; }
+    .game-footer { align-items:flex-start; flex-direction:column; }
+    .game-buttons { width:100%; }
+    .game-buttons .btn { flex:1; }
+    .chat-column { height:440px; }
+    .chat-panel { border-radius:15px; }
+    .top-actions .btn { padding:8px 10px; }
+}
+
+button:focus-visible,input:focus-visible {
+    outline:3px solid rgba(37,99,235,.3);
+    outline-offset:2px;
+}
+</style>
 </head>
-<body>
 
-<div class="game-container">
-    <h2>THAI CHECKERS</h2>
-    
-    <div class="dashboard">
-        <div class="stat-box" id="p1-stat">
-            <div class="stat-label">คุณ (ขาว)</div>
-            <div class="stat-value" id="p1-count">12</div>
+<body>
+<div class="app">
+
+<header class="topbar">
+    <div class="brand">
+        <div class="brand-icon">♟</div>
+        <div>
+            <h1>Thai Checkers</h1>
+            <p>Professional Edition · AI Strategy Game</p>
         </div>
-        <div id="status">กำลังโหลด...</div>
-        <div class="stat-box" id="p2-stat">
-            <div class="stat-label">AI (แดง)</div>
-            <div class="stat-value" id="p2-count">12</div>
+    </div>
+    <div class="top-actions">
+        <button class="btn" id="sound-toggle">🔊 เสียง</button>
+        <button class="btn btn-primary" onclick="resetGame()">↻ เกมใหม่</button>
+    </div>
+</header>
+
+<main class="main-layout">
+
+<section class="panel game-panel">
+
+    <div class="game-heading">
+        <h2>♟ หมากฮอสไทย</h2>
+        <div class="mode-switch">
+            <button class="mode-btn active" id="btn-bot" onclick="setMode('BOT')">🤖 BOT</button>
+            <button class="mode-btn" id="btn-ai" onclick="setMode('AI')">🧠 Groq AI</button>
         </div>
     </div>
 
-    <div class="board" id="board"></div>
-    
-    <button onclick="resetGame()">เริ่มเกมใหม่</button>
+    <div class="players">
+        <div class="player-card active" id="p1-stat">
+            <div class="avatar">⚪</div>
+            <div class="player-info">
+                <div class="player-name">คุณ · สีขาว</div>
+                <div class="player-sub">ผู้เล่น</div>
+            </div>
+            <div class="player-count" id="p1-count">8</div>
+        </div>
+
+        <div class="player-card opponent" id="p2-stat">
+            <div class="avatar">🔴</div>
+            <div class="player-info">
+                <div class="player-name" id="opponent-label">BOT · สีแดง</div>
+                <div class="player-sub" id="opponent-sub">กำลังรอเล่น</div>
+            </div>
+            <div class="player-count" id="p2-count">8</div>
+        </div>
+    </div>
+
+    <div class="status" id="status">🟢 ตาของคุณ · สีขาว</div>
+
+    <div class="board-wrap">
+        <div class="board" id="board"></div>
+    </div>
+
+    <div class="game-footer">
+        <div class="game-hint" id="game-hint">เลือกหมากสีขาวเพื่อเริ่มเดิน</div>
+        <div class="game-buttons">
+            <button class="btn" onclick="undoUnavailable()" title="ระบบยังไม่เปิดประวัติย้อนกลับ">ประวัติ</button>
+            <button class="btn btn-primary" onclick="resetGame()">เริ่มเกมใหม่</button>
+        </div>
+    </div>
+
+</section>
+
+<div class="chat-column">
+<aside class="panel chat-panel">
+
+    <div class="chat-header">
+        <div class="chat-heading">
+            <div class="ai-icon">🤖</div>
+            <div>
+                <div class="chat-title">คู่แข่ง AI</div>
+                <div class="chat-subtitle" id="chat-subtitle">BOT Strategy Engine</div>
+            </div>
+        </div>
+        <span class="online-badge" id="ai-key-badge">● BOT ONLINE</span>
+    </div>
+
+    <div class="chat-container">
+        <div class="chat-messages" id="chat-messages">
+            <div class="msg msg-ai"><span class="sender-tag">คู่แข่ง AI</span>สวัสดี! เลือกหมากสีขาวบนกระดานเพื่อเริ่มเกมได้เลย หรือพิมพ์ถามคำแนะนำและวิเคราะห์เกมที่นี่ได้ครับ</div>
+        </div>
+
+        <div class="quick-replies">
+            <button class="quick-chip" onclick="sendQuickChat('ช่วยแนะนำวิธีเดิน')">💡 แนะนำการเดิน</button>
+            <button class="quick-chip" onclick="sendQuickChat('วิเคราะห์สถานการณ์ตอนนี้')">📊 วิเคราะห์เกม</button>
+            <button class="quick-chip" onclick="sendQuickChat('ตอนนี้ใครได้เปรียบ')">⚔️ ใครได้เปรียบ</button>
+        </div>
+
+        <div class="chat-input-area">
+            <input id="chat-input" class="chat-input" type="text"
+                placeholder="พิมพ์ข้อความคุยกับคู่แข่ง..."
+                maxlength="500">
+            <button class="send-btn" id="send-btn" onclick="sendUserChat()">ส่ง</button>
+        </div>
+    </div>
+
+    <div class="chat-note">Thai Checkers · BOT / Groq AI</div>
+
+</aside>
+</div>
+</main>
 </div>
 
-<div class="footer">Premium Interface v2.0 • Thai Rules</div>
-
 <script>
-// --- ส่วน Logic (คงเดิมตามความต้องการ) ---
+'use strict';
+
+/* =====================================================
+1. CONFIGURATION
+===================================================== */
+
+const APPS_SCRIPT_URL =
+"https://script.google.com/macros/s/AKfycbyp2esu5kIyKErG5KdhevzRlZCcwXMLmat6mcm6F0P7FP-TK5Q5lq1eJzllgLEqv6omTw/exec";
+
 const SIZE = 8;
-const DEPTH = 4;
-let board = [], turn = 'p1', selected = null, isMultiJumping = false;
+const DEPTH = 5;
+const AI_TIMEOUT = 10000;
+
+let board = [];
+let turn = 'p1';
+let selected = null;
+let isMultiJumping = false;
+let gameMode = 'BOT';
+let soundEnabled = true;
+let gameOver = false;
+let gameOutcomeText = 'กำลังเล่นอยู่';
+let aiThinking = false;
+let aiTimer = null;
+let chatTimer = null;
+let aiStepTimer = null;
+let botChatTimer = null;
+let lastMove = null;
+let chatHistory = [];
+let audioCtx = null;
+let lastPlayerEvent = 'เริ่มเกม';
+let lastAiEvent = 'ยังไม่เดิน';
+let recentEvents = ['เริ่มเกมใหม่'];
+let boardEffects = [];
+let playerChainCaptures = 0;
+let aiChainCaptures = 0;
+
+/* =====================================================
+2. AUDIO
+===================================================== */
+
+function playTone(type) {
+    if (!soundEnabled) return;
+
+    try {
+        const AudioClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioClass) return;
+
+        if (!audioCtx) audioCtx = new AudioClass();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        const tones = {
+            move:[260,150,.10],
+            capture:[420,120,.16],
+            king:[523,880,.32],
+            turn:[587,880,.20],
+            chat:[700,700,.09]
+        };
+
+        const t = tones[type] || tones.move;
+
+        osc.type = type === 'capture' ? 'sawtooth' : 'sine';
+        osc.frequency.setValueAtTime(t[0],now);
+
+        if (t[0] !== t[1]) {
+            osc.frequency.exponentialRampToValueAtTime(t[1],now+t[2]);
+        }
+
+        gain.gain.setValueAtTime(.15,now);
+        gain.gain.exponentialRampToValueAtTime(.001,now+t[2]);
+
+        osc.start(now);
+        osc.stop(now+t[2]+.01);
+    } catch(e) {}
+}
+
+document.getElementById('sound-toggle').onclick = function() {
+    soundEnabled = !soundEnabled;
+    this.textContent = soundEnabled ? '🔊 เสียง' : '🔇 ปิดเสียง';
+};
+
+/* =====================================================
+3. BOARD ENGINE & GAME CONTEXT
+===================================================== */
 
 function initBoard() {
     board = Array(SIZE).fill(null).map(() => Array(SIZE).fill(null));
-    for (let r=0; r<2; r++) for (let c=0; c<SIZE; c++) if ((r+c)%2!==0) board[r][c] = {p:'p2', king:false};
-    for (let r=6; r<8; r++) for (let c=0; c<SIZE; c++) if ((r+c)%2!==0) board[r][c] = {p:'p1', king:false};
+    for (let r = 0; r < 2; r++) {
+        for (let c = 0; c < SIZE; c++) {
+            if ((r + c) % 2 !== 0) board[r][c] = { p: 'p2', king: false };
+        }
+    }
+    for (let r = 6; r < 8; r++) {
+        for (let c = 0; c < SIZE; c++) {
+            if ((r + c) % 2 !== 0) board[r][c] = { p: 'p1', king: false };
+        }
+    }
 }
 
 function copyBoard(b) {
@@ -232,18 +887,57 @@ function countPieces(b) {
         for (let c = 0; c < SIZE; c++) {
             const p = b[r][c];
             if (p) {
-                if (p.p === 'p1') { p.king ? p1King++ : p1Normal++; }
-                else { p.king ? p2King++ : p2Normal++; }
+                if (p.p === 'p1') {
+                    p.king ? p1King++ : p1Normal++;
+                } else {
+                    p.king ? p2King++ : p2Normal++;
+                }
             }
         }
     }
-    return { p1Normal, p1King, p2Normal, p2King, p1Total: p1Normal+p1King, p2Total: p2Normal+p2King };
+    return {
+        p1Normal,
+        p1King,
+        p2Normal,
+        p2King,
+        p1Total: p1Normal + p1King,
+        p2Total: p2Normal + p2King
+    };
+}
+
+function pushEventLog(text) {
+    if (!text) return;
+    recentEvents.push(text);
+    if (recentEvents.length > 8) {
+        recentEvents = recentEvents.slice(-8);
+    }
+}
+
+function getGameContextSnapshot() {
+    const counts = countPieces(board);
+    const p1Moves = getAllPossible('p1', board).reduce((s, g) => s + g.list.length, 0);
+    const p2Moves = getAllPossible('p2', board).reduce((s, g) => s + g.list.length, 0);
+    const scoreDiff = (counts.p2Normal + counts.p2King * 5.5) - (counts.p1Normal + counts.p1King * 5.5);
+    const advantage = scoreDiff > 0.6 ? 'ฝ่ายแดง (AI/BOT) ได้เปรียบ' : (scoreDiff < -0.6 ? 'ฝ่ายขาว (ผู้เล่น) ได้เปรียบ' : 'รูปเกมสูสีกัน');
+
+    return {
+        phase: gameOver ? 'จบเกมแล้ว' : 'กำลังเล่นอยู่',
+        outcome: gameOutcomeText,
+        turn: turn === 'p1' ? 'ตาของฝ่ายขาว (ผู้เล่น)' : 'ตาของฝ่ายแดง (AI/BOT)',
+        advantage,
+        counts,
+        legalMovesCount: { p1: p1Moves, p2: p2Moves },
+        lastPlayerEvent,
+        lastAiEvent,
+        recentEvents: [...recentEvents]
+    };
 }
 
 function getValidMoves(r, c, b, forceEatOnly = false) {
-    const p = b[r][c]; if (!p) return [];
+    const p = b[r][c];
+    if (!p) return [];
     let ms = [], caps = [];
-    const dirs = [[1,1],[1,-1],[-1,1],[-1,-1]];
+    const dirs = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
     const fwd = p.p === 'p1' ? -1 : 1;
 
     if (p.king) {
@@ -252,24 +946,29 @@ function getValidMoves(r, c, b, forceEatOnly = false) {
             while (tr >= 0 && tr < SIZE && tc >= 0 && tc < SIZE) {
                 if (!enemyPos) {
                     if (b[tr][tc]) {
-                        if (b[tr][tc].p !== p.p) enemyPos = {r: tr, c: tc};
+                        if (b[tr][tc].p !== p.p) enemyPos = { r: tr, c: tc };
                         else break;
-                    } else if (!forceEatOnly) ms.push({r: tr, c: tc});
+                    } else if (!forceEatOnly) {
+                        ms.push({ r: tr, c: tc });
+                    }
                 } else {
-                    if (!b[tr][tc]) caps.push({r: tr, c: tc, eat: enemyPos});
+                    if (!b[tr][tc]) caps.push({ r: tr, c: tc, eat: enemyPos });
                     break;
                 }
-                tr += dr; tc += dc;
+                tr += dr;
+                tc += dc;
             }
         });
     } else {
         dirs.forEach(([dr, dc]) => {
             const tr = r + dr, tc = c + dc, nr = r + dr * 2, nc = c + dc * 2;
             if (dr === fwd && nr >= 0 && nr < SIZE && nc >= 0 && nc < SIZE) {
-                if (b[tr][tc] && b[tr][tc].p !== p.p && !b[nr][nc]) caps.push({r: nr, c: nc, eat: {r: tr, c: tc}});
+                if (b[tr][tc] && b[tr][tc].p !== p.p && !b[nr][nc]) {
+                    caps.push({ r: nr, c: nc, eat: { r: tr, c: tc } });
+                }
             }
             if (!forceEatOnly && dr === fwd && tr >= 0 && tr < SIZE && tc >= 0 && tc < SIZE) {
-                if (!b[tr][tc]) ms.push({r: tr, c: tc});
+                if (!b[tr][tc]) ms.push({ r: tr, c: tc });
             }
         });
     }
@@ -278,41 +977,169 @@ function getValidMoves(r, c, b, forceEatOnly = false) {
 
 function getAllPossible(player, b) {
     let all = [];
-    for(let r=0; r<SIZE; r++) {
-        for(let c=0; c<SIZE; c++) {
-            if(b[r][c]?.p === player) {
+    for (let r = 0; r < SIZE; r++) {
+        for (let c = 0; c < SIZE; c++) {
+            if (b[r][c]?.p === player) {
                 const moves = getValidMoves(r, c, b);
-                if(moves.length > 0) all.push({from: {r, c}, list: moves});
+                if (moves.length > 0) all.push({ from: { r, c }, list: moves });
             }
         }
     }
     const hasCapture = all.some(a => a.list.some(m => m.eat));
-    if (hasCapture) return all.filter(a => a.list.some(m => m.eat)).map(a => ({from: a.from, list: a.list.filter(m => m.eat)}));
+    if (hasCapture) {
+        return all
+            .filter(a => a.list.some(m => m.eat))
+            .map(a => ({ from: a.from, list: a.list.filter(m => m.eat) }));
+    }
     return all;
 }
 
-function executeMove(from, to, b = board) {
+function addBoardEffect(r, c, text, duration) {
+    boardEffects.push({ r, c, text });
+    setTimeout(() => {
+        boardEffects = boardEffects.filter(x => !(x.r === r && x.c === c && x.text === text));
+        render();
+    }, duration);
+}
+
+function executeMove(from, to, b = board, visual = false) {
     const p = b[from.r][from.c];
+    if (!p) return false;
     const moves = getValidMoves(from.r, from.c, b);
     const m = moves.find(x => x.r === to.r && x.c === to.c);
     if (!m) return false;
-    b[to.r][to.c] = p; b[from.r][from.c] = null;
-    if (m.eat) b[m.eat.r][m.eat.c] = null;
+
+    const moverRole = p.king ? 'ฮอส' : 'เบี้ย';
+    let eatenRole = '';
+    if (m.eat) {
+        const victim = b[m.eat.r][m.eat.c];
+        eatenRole = victim?.king ? 'ฮอส' : 'เบี้ย';
+    }
+
+    b[to.r][to.c] = p;
+    b[from.r][from.c] = null;
+
+    if (m.eat) {
+        b[m.eat.r][m.eat.c] = null;
+        if (visual) {
+            playTone('capture');
+            addBoardEffect(m.eat.r, m.eat.c, '✦', 600);
+            if (p.p === 'p1') {
+                playerChainCaptures += 1;
+                lastPlayerEvent = playerChainCaptures > 1
+                    ? `ผู้เล่นใช้${moverRole} (${from.r},${from.c})->(${to.r},${to.c}) กินต่อเนื่องเป็นตัวที่ ${playerChainCaptures} (กิน${eatenRole})`
+                    : `ผู้เล่นใช้${moverRole} (${from.r},${from.c})->(${to.r},${to.c}) กิน${eatenRole}ของ AI`;
+                pushEventLog(lastPlayerEvent);
+            } else {
+                aiChainCaptures += 1;
+                lastAiEvent = aiChainCaptures > 1
+                    ? `AI ใช้${moverRole} (${from.r},${from.c})->(${to.r},${to.c}) กินต่อเนื่องเป็นตัวที่ ${aiChainCaptures} (กิน${eatenRole})`
+                    : `AI ใช้${moverRole} (${from.r},${from.c})->(${to.r},${to.c}) กิน${eatenRole}ของผู้เล่น`;
+                pushEventLog(lastAiEvent);
+            }
+        }
+    } else if (visual) {
+        playTone('move');
+        if (p.p === 'p1') {
+            lastPlayerEvent = `ผู้เล่นใช้${moverRole}เดิน (${from.r},${from.c})->(${to.r},${to.c})`;
+            pushEventLog(lastPlayerEvent);
+        } else {
+            lastAiEvent = `AI ใช้${moverRole}เดิน (${from.r},${from.c})->(${to.r},${to.c})`;
+            pushEventLog(lastAiEvent);
+        }
+    }
+
     let justPromoted = false;
-    if (!p.king && ((p.p === 'p1' && to.r === 0) || (p.p === 'p2' && to.r === 7))) { p.king = true; justPromoted = true; }
-    if (m.eat && !justPromoted && getValidMoves(to.r, to.c, b, true).length > 0) return true;
+    if (!p.king && ((p.p === 'p1' && to.r === 0) || (p.p === 'p2' && to.r === 7))) {
+        p.king = true;
+        justPromoted = true;
+        if (visual) {
+            playTone('king');
+            addBoardEffect(to.r, to.c, '👑', 800);
+            if (p.p === 'p1') {
+                lastPlayerEvent = `ผู้เล่นดันหมากไป (${to.r},${to.c}) เข้าฮอสสำเร็จ!`;
+                pushEventLog(lastPlayerEvent);
+            } else {
+                lastAiEvent = `AI ดันหมากไป (${to.r},${to.c}) เข้าฮอสสำเร็จ!`;
+                pushEventLog(lastAiEvent);
+            }
+        }
+    }
+
+    if (visual) {
+        lastMove = {
+            from: { ...from },
+            to: { r: to.r, c: to.c }
+        };
+    }
+
+    if (m.eat && !justPromoted && getValidMoves(to.r, to.c, b, true).length > 0) {
+        return true;
+    }
     return false;
+}
+
+/* =====================================================
+4. SMART BOT ENGINE
+===================================================== */
+
+function isPieceInDanger(r, c, b, defender) {
+    const enemy = defender === 'p1' ? 'p2' : 'p1';
+    const enemyGroups = getAllPossible(enemy, b);
+    return enemyGroups.some(g => g.list.some(m => m.eat && m.eat.r === r && m.eat.c === c));
 }
 
 function evaluate(b) {
     let score = 0;
+
     for (let r = 0; r < SIZE; r++) {
         for (let c = 0; c < SIZE; c++) {
             const p = b[r][c];
-            if (p) { score += (p.p === 'p2' ? (p.king ? 4 : 1) : -(p.king ? 4 : 1)); }
+            if (!p) continue;
+
+            const isP2 = p.p === 'p2';
+            let val = p.king ? 5.5 : 1.0;
+
+            if (!p.king) {
+                const progress = isP2 ? r : (7 - r);
+                val += progress * 0.14;
+                if (progress >= 5) val += 0.35;
+                if ((isP2 && r === 0) || (!isP2 && r === 7)) val += 0.25;
+            } else {
+                const centerDist = Math.abs(3.5 - r) + Math.abs(3.5 - c);
+                val += (7 - centerDist) * 0.08;
+            }
+
+            if (c >= 2 && c <= 5) val += 0.12;
+            if (r >= 2 && r <= 5 && c >= 2 && c <= 5) val += 0.15;
+
+            if (isPieceInDanger(r, c, b, p.p)) {
+                val -= p.king ? 3.2 : 0.75;
+            }
+
+            score += isP2 ? val : -val;
         }
     }
+
+    const p2Groups = getAllPossible('p2', b);
+    const p1Groups = getAllPossible('p1', b);
+    const p2MovesCount = p2Groups.reduce((sum, g) => sum + g.list.length, 0);
+    const p1MovesCount = p1Groups.reduce((sum, g) => sum + g.list.length, 0);
+
+    score += (p2MovesCount - p1MovesCount) * 0.04;
+    if (p1MovesCount === 0) score += 200;
+    if (p2MovesCount === 0) score -= 200;
+
     return score;
+}
+
+function scoreSuccessorOrder(s) {
+    const captures = s.sequence.filter(step => step.to.eat).length;
+    const last = s.sequence[s.sequence.length - 1];
+    const p = s.board[last.to.r]?.[last.to.c];
+    let orderScore = captures * 15;
+    if (p?.king) orderScore += 3;
+    return orderScore;
 }
 
 function generateCaptureSequences(b, r, c, seq) {
@@ -321,7 +1148,7 @@ function generateCaptureSequences(b, r, c, seq) {
     let res = [];
     for (let cap of caps) {
         let newb = copyBoard(b);
-        executeMove({ r, c }, cap, newb);
+        executeMove({ r, c }, cap, newb, false);
         res.push(...generateCaptureSequences(newb, cap.r, cap.c, [...seq, { from: { r, c }, to: cap }]));
     }
     return res;
@@ -333,18 +1160,29 @@ function getSuccessors(player, b) {
     for (let group of moveGroups) {
         for (let to of group.list) {
             let newb = copyBoard(b);
-            const canJumpMore = executeMove(group.from, to, newb);
-            if (to.eat && canJumpMore) successors.push(...generateCaptureSequences(newb, to.r, to.c, [{ from: group.from, to }]));
-            else successors.push({ board: newb, sequence: [{ from: group.from, to }] });
+            const canJumpMore = executeMove(group.from, to, newb, false);
+            if (to.eat && canJumpMore) {
+                successors.push(...generateCaptureSequences(newb, to.r, to.c, [{ from: group.from, to }]));
+            } else {
+                successors.push({ board: newb, sequence: [{ from: group.from, to }] });
+            }
         }
     }
-    return successors;
+    return successors.sort((a, bItem) => scoreSuccessorOrder(bItem) - scoreSuccessorOrder(a));
 }
 
 function minimax(bd, depth, alpha, beta, isMaximizing) {
+    const counts = countPieces(bd);
+    if (counts.p2Total === 0) return -1000 - depth;
+    if (counts.p1Total === 0) return 1000 + depth;
+    if (counts.p1Normal === 0 && counts.p2Normal === 0 && counts.p1King === 1 && counts.p2King === 1) {
+        return 0;
+    }
     if (depth === 0) return evaluate(bd);
+
     const succs = getSuccessors(isMaximizing ? 'p2' : 'p1', bd);
-    if (succs.length === 0) return isMaximizing ? -1000 : 1000;
+    if (succs.length === 0) return isMaximizing ? (-1000 - depth) : (1000 + depth);
+
     if (isMaximizing) {
         let maxE = -Infinity;
         for (let s of succs) {
@@ -364,118 +1202,528 @@ function minimax(bd, depth, alpha, beta, isMaximizing) {
     }
 }
 
-function aiPlay() {
-    const succs = getSuccessors('p2', board);
-    if (succs.length === 0) { document.getElementById('status').innerText = "คุณชนะ! 🎉"; return; }
-    let bestScore = -Infinity, bestSeq = null;
+function getBestSequence(succs) {
+    if (!succs || succs.length === 0) return null;
+    let bestScore = -Infinity, bestSeq = succs[0].sequence;
     for (let s of succs) {
-        const score = minimax(s.board, DEPTH - 1, -Infinity, Infinity, false);
-        if (score > bestScore) { bestScore = score; bestSeq = s.sequence; }
+        const evalAfterMove = evaluate(s.board);
+        const searchScore = minimax(s.board, DEPTH - 1, -Infinity, Infinity, false);
+        const totalScore = searchScore + evalAfterMove * 0.15;
+        if (totalScore > bestScore) {
+            bestScore = totalScore;
+            bestSeq = s.sequence;
+        }
     }
-    playSequence(bestSeq);
+    return bestSeq;
 }
 
-function playSequence(seq, index = 0) {
-    if (index >= seq.length) { turn = 'p1'; checkGameOver(); render(); return; }
-    executeMove(seq[index].from, seq[index].to);
-    render();
-    setTimeout(() => playSequence(seq, index + 1), 500);
+/* =====================================================
+5. GAME OVER & UI STATUS
+===================================================== */
+
+function updateStatus(text, type = 'normal') {
+    const el = document.getElementById('status');
+    el.className = 'status';
+    if (type === 'red') el.classList.add('red');
+    if (type === 'warning') el.classList.add('warning');
+    if (type === 'over') el.classList.add('over');
+    el.textContent = text;
 }
+
+function setSourceBadge(label, isFallback = false) {
+    const badge = document.getElementById('ai-key-badge');
+    badge.textContent = label;
+    badge.classList.toggle('fallback', isFallback);
+}
+
+function clearPendingTimers() {
+    clearTimeout(aiTimer);
+    clearTimeout(chatTimer);
+    clearTimeout(aiStepTimer);
+    clearTimeout(botChatTimer);
+}
+
+function finishGame(winner, labelText) {
+    gameOver = true;
+    gameOutcomeText = labelText;
+    aiThinking = false;
+    selected = null;
+    isMultiJumping = false;
+    clearPendingTimers();
+    pushEventLog(`จบเกม: ${labelText}`);
+
+    updateStatus(
+        winner === 'draw'
+            ? labelText
+            : (winner === 'p1' ? '🏆 ' + labelText : '🔴 ' + labelText),
+        winner === 'draw' ? 'warning' : 'over'
+    );
+
+    document.getElementById('game-hint').textContent = 'เกมจบแล้ว กด "เริ่มเกมใหม่" เพื่อเล่นอีกครั้ง';
+    render();
+}
+
+function checkGameOver() {
+    if (gameOver) return true;
+
+    const p1Moves = getAllPossible('p1', board);
+    const p2Moves = getAllPossible('p2', board);
+    const counts = countPieces(board);
+
+    if (counts.p1Normal === 0 && counts.p2Normal === 0 && counts.p1King === 1 && counts.p2King === 1) {
+        finishGame('draw', 'เสมอ! 👑⚔️');
+        return true;
+    }
+    if (turn === 'p1' && p1Moves.length === 0) {
+        finishGame('p2', 'คุณแพ้แล้ว! 💀');
+        return true;
+    }
+    if (turn === 'p2' && p2Moves.length === 0) {
+        finishGame('p1', 'คุณชนะ! 🎉');
+        return true;
+    }
+    return false;
+}
+
+/* =====================================================
+6. PLAYER MOVE & AI SEQUENCE
+===================================================== */
 
 function handleCellClick(r, c) {
-    if (turn !== 'p1') return;
+    if (gameOver || aiThinking || turn !== 'p1') return;
     const allPossible = getAllPossible('p1', board);
-    if (allPossible.length === 0) return;
+    if (allPossible.length === 0) {
+        checkGameOver();
+        return;
+    }
     const hasCapture = allPossible.some(a => a.list.some(m => m.eat));
 
     if (board[r][c]?.p === 'p1') {
         if (isMultiJumping) return;
         const canCapture = allPossible.find(a => a.from.r === r && a.from.c === c);
         if (hasCapture && (!canCapture || !canCapture.list[0].eat)) {
-            document.getElementById('status').innerText = "⚠️ ต้องกินเท่านั้น!";
+            updateStatus('⚠️ ต้องกินเท่านั้น!', 'warning');
             return;
         }
         if (canCapture) {
             selected = { r, c, moves: canCapture.list };
-            document.getElementById('status').innerText = "เลือกจุดเดิน...";
+            updateStatus('เลือกจุดเดิน...', 'normal');
         }
     } else if (selected) {
         const m = selected.moves.find(x => x.r === r && x.c === c);
         if (m) {
-            const jumping = executeMove({r:selected.r, c:selected.c}, m);
+            if (!m.eat) playerChainCaptures = 0;
+            const jumping = executeMove({ r: selected.r, c: selected.c }, m, board, true);
             if (jumping) {
                 isMultiJumping = true;
                 selected = { r: m.r, c: m.c, moves: getValidMoves(m.r, m.c, board, true) };
+                updateStatus(`🔥 กินต่อได้! (กินติดกัน ${playerChainCaptures} ตัว)`, 'warning');
             } else {
-                isMultiJumping = false; selected = null; turn = 'p2';
-                document.getElementById('status').innerText = "AI กำลังคิด...";
-                setTimeout(aiPlay, 600);
+                isMultiJumping = false;
+                selected = null;
+                turn = 'p2';
+                if (checkGameOver()) return;
+
+                updateStatus(
+                    gameMode === 'BOT' ? '🔴 BOT กำลังวิเคราะห์...' : '🔴 Groq AI กำลังคิดตาเดิน...',
+                    'red'
+                );
+                document.getElementById('game-hint').textContent =
+                    gameMode === 'BOT' ? 'BOT กำลังเดิน' : 'Groq AI กำลังเดิน';
+                aiThinking = true;
+                render();
+                aiStepTimer = setTimeout(aiPlay, 550);
+                return;
             }
         } else if (!isMultiJumping) {
             selected = null;
-            document.getElementById('status').innerText = "ตาของคุณ (ขาว)";
+            updateStatus('🟢 ตาของคุณ · สีขาว', 'normal');
         }
     }
     render();
 }
 
-function checkGameOver() {
-    const p1Moves = getAllPossible('p1', board);
-    const p2Moves = getAllPossible('p2', board);
-    const counts = countPieces(board);
+function playSequence(seq, index = 0, sourceLabel = '') {
+    if (gameOver) return;
+    if (!seq || index >= seq.length) {
+        aiThinking = false;
+        turn = 'p1';
+        if (checkGameOver()) return;
 
-    if (counts.p1Normal === 0 && counts.p2Normal === 0 && counts.p1King === 1 && counts.p2King === 1) {
-        document.getElementById('status').innerText = "เสมอ! 👑⚔️";
+        playTone('turn');
+        updateStatus('🟢 ตาของคุณ · สีขาว', 'normal');
+        document.getElementById('game-hint').textContent = sourceLabel
+            ? `ตาเดินล่าสุด: ${sourceLabel} · เลือกหมากสีขาวเพื่อเดิน`
+            : 'เลือกหมากสีขาวเพื่อเดิน';
+        render();
         return;
     }
-    if (turn === 'p1' && p1Moves.length === 0) { document.getElementById('status').innerText = "คุณแพ้แล้ว! 💀"; }
-    else if (turn === 'p2' && p2Moves.length === 0) { document.getElementById('status').innerText = "คุณชนะ! 🎉"; }
+
+    executeMove(seq[index].from, seq[index].to, board, true);
+    updateStatus(sourceLabel ? `🔴 ${sourceLabel} กำลังเดิน...` : '🔴 ฝ่ายตรงข้ามกำลังเดิน...', 'red');
+    render();
+    aiStepTimer = setTimeout(() => playSequence(seq, index + 1, sourceLabel), 450);
+}
+
+function aiPlay() {
+    if (gameOver || turn !== 'p2') return;
+    aiChainCaptures = 0;
+
+    const succs = getSuccessors('p2', board);
+    if (succs.length === 0) {
+        finishGame('p1', 'คุณชนะ! 🎉');
+        return;
+    }
+
+    if (gameMode === 'BOT') {
+        setSourceBadge('● BOT ENGINE', false);
+        const bestSeq = getBestSequence(succs);
+        playSequence(bestSeq, 0, 'BOT');
+        return;
+    }
+
+    setSourceBadge('● GROQ THINKING', false);
+
+    const candidates = succs.map(s => {
+        const first = s.sequence[0];
+        const last = s.sequence[s.sequence.length - 1];
+        const piece = board[first.from.r][first.from.c];
+        const captures = s.sequence.filter(x => x.to.eat).length;
+        const willPromote = !piece?.king && last.to.r === 7;
+        const safeAfter = !isPieceInDanger(last.to.r, last.to.c, s.board, 'p2');
+
+        let description =
+            `${piece?.king ? 'ฮอส' : 'เบี้ย'} ` +
+            `(${first.from.r},${first.from.c}) -> ` +
+            `(${last.to.r},${last.to.c})`;
+        if (captures) description += ` [กิน ${captures} ตัว]`;
+        if (willPromote) description += ` [เข้าฮอส]`;
+        description += safeAfter ? ' [ปลอดภัย]' : ' [เสี่ยงถูกกิน]';
+        return { description };
+    });
+
+    const context = getGameContextSnapshot();
+    const combinedEvent = `${lastPlayerEvent} | ภาพรวม: ${context.advantage} (ขาว ${context.counts.p1Total}, แดง ${context.counts.p2Total})`;
+
+    let handled = false;
+    const handleResponse = res => {
+        if (handled || gameOver) return;
+        handled = true;
+        clearTimeout(aiTimer);
+
+        const index = Number(res?.index);
+        if (
+            res?.success === true &&
+            Number.isInteger(index) &&
+            index >= 0 &&
+            index < succs.length
+        ) {
+            const keyLabel = res.keyUsed ? `● GROQ (${res.keyUsed})` : '● GROQ AI';
+            setSourceBadge(keyLabel, false);
+            playSequence(succs[index].sequence, 0, `Groq AI (${res.keyUsed || 'API'})`);
+        } else {
+            const reason = res?.error ? ` (${res.error})` : '';
+            setSourceBadge('● BOT FALLBACK', true);
+            pushEventLog(`Groq AI ไม่ตอบสนอง · BOT เดินแทน${reason}`);
+            const bestSeq = getBestSequence(succs);
+            playSequence(bestSeq, 0, 'BOT สำรอง');
+        }
+    };
+
+    aiTimer = setTimeout(() => handleResponse({ error: 'หมดเวลาเชื่อมต่อ' }), AI_TIMEOUT);
+
+    if (typeof google !== 'undefined' && google.script && google.script.run) {
+        google.script.run
+            .withSuccessHandler(handleResponse)
+            .withFailureHandler(err => handleResponse({ error: err?.message || 'เรียกฟังก์ชันล้มเหลว' }))
+            .askGroqCheckers(board, candidates, combinedEvent, context);
+    } else {
+        fetch(APPS_SCRIPT_URL, {
+            method: 'POST',
+            redirect: 'follow',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+                action: 'move',
+                board,
+                candidateMoves: candidates,
+                lastEvent: combinedEvent,
+                gameContext: context
+            })
+        })
+        .then(r => {
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            return r.json();
+        })
+        .then(handleResponse)
+        .catch(err => handleResponse({ error: err.message || 'เครือข่ายผิดพลาด' }));
+    }
+}
+
+/* =====================================================
+7. CHAT SYSTEM
+===================================================== */
+
+function appendChatMessage(sender, message) {
+    const box = document.getElementById('chat-messages');
+    const div = document.createElement('div');
+    div.className = sender === 'user' ? 'msg msg-user' : 'msg msg-ai';
+
+    if (sender === 'ai') {
+        const tag = document.createElement('span');
+        tag.className = 'sender-tag';
+        tag.textContent = gameMode === 'BOT' ? 'BOT' : 'Groq AI';
+        div.appendChild(tag);
+
+        const content = document.createElement('span');
+        content.textContent = String(message);
+        div.appendChild(content);
+
+        playTone('chat');
+    } else {
+        div.textContent = String(message);
+    }
+
+    box.appendChild(div);
+    box.scrollTop = box.scrollHeight;
+
+    chatHistory.push({
+        sender: sender === 'user' ? 'ผู้เล่น' : 'AI',
+        text: String(message)
+    });
+    if (chatHistory.length > 20) {
+        chatHistory = chatHistory.slice(-20);
+    }
+}
+
+function localBotChat(text) {
+    const lower = text.toLowerCase();
+    const counts = countPieces(board);
+
+    if (gameOver) {
+        return `เกมจบแล้วครับ (${gameOutcomeText}) · หมากคงเหลือ ขาว ${counts.p1Total} (ฮอส ${counts.p1King}) vs แดง ${counts.p2Total} (ฮอส ${counts.p2King}) กด "เริ่มเกมใหม่" ได้เลยครับ`;
+    }
+    if (lower.includes('ได้เปรียบ') || lower.includes('ใครชนะ')) {
+        if (counts.p1Total > counts.p2Total || counts.p1King > counts.p2King) {
+            return `ตอนนี้ฝั่งขาวได้เปรียบครับ (ขาว ${counts.p1Total} ตัว / ฮอส ${counts.p1King} vs แดง ${counts.p2Total} ตัว / ฮอส ${counts.p2King}) · เหตุการณ์ล่าสุด: ${lastPlayerEvent}`;
+        }
+        if (counts.p2Total > counts.p1Total || counts.p2King > counts.p1King) {
+            return `ตอนนี้ฝั่งแดงนำอยู่ครับ (แดง ${counts.p2Total} ตัว / ฮอส ${counts.p2King} vs ขาว ${counts.p1Total} ตัว / ฮอส ${counts.p1King}) · เหตุการณ์ล่าสุด: ${lastAiEvent}`;
+        }
+        return `ตอนนี้รูปเกมสูสีกันครับ (ขาว ${counts.p1Total} ตัว / ฮอส ${counts.p1King} vs แดง ${counts.p2Total} ตัว / ฮอส ${counts.p2King})`;
+    }
+    if (lower.includes('วิเคราะห์') || lower.includes('สถานการณ์')) {
+        return `สถานการณ์ปัจจุบัน:\n• ฝ่ายขาว: ${counts.p1Total} ตัว (ฮอส ${counts.p1King})\n• ฝ่ายแดง: ${counts.p2Total} ตัว (ฮอส ${counts.p2King})\n• ล่าสุดฝั่งคุณ: ${lastPlayerEvent}\n• ล่าสุดฝั่ง AI: ${lastAiEvent}`;
+    }
+    if (lower.includes('แนะนำ') || lower.includes('เดิน')) {
+        const moves = getAllPossible('p1', board);
+        if (!moves.length) return 'ไม่มีตาเดินที่ถูกกฎหมายแล้วครับ';
+        const hasCapture = moves.some(g => g.list.some(m => m.eat));
+        return hasCapture
+            ? 'มีจังหวะบังคับกินครับ ให้เลือกหมากที่มีกรอบสีส้ม และเช็กทางกินต่อเนื่องให้ครบทุกตัว'
+            : 'แนะนำให้ขยับหมากที่หนุนกันไว้ ป้องกันหมากถูกกินฟรี และหาช่องดันเบี้ยเข้าฮอสครับ';
+    }
+    return `รับทราบครับ · ตอนนี้ ${gameOutcomeText} (ขาว ${counts.p1Total} vs แดง ${counts.p2Total}) ล่าสุด: ${lastPlayerEvent}`;
+}
+
+function sendQuickChat(text) {
+    document.getElementById('chat-input').value = text;
+    sendUserChat();
+}
+
+function sendUserChat() {
+    const input = document.getElementById('chat-input');
+    const button = document.getElementById('send-btn');
+    const text = input.value.trim();
+    if (!text) return;
+
+    input.value = '';
+    appendChatMessage('user', text);
+
+    if (gameMode === 'BOT') {
+        const reply = localBotChat(text);
+        botChatTimer = setTimeout(() => appendChatMessage('ai', reply), 300);
+        return;
+    }
+
+    button.disabled = true;
+    button.textContent = '...';
+
+    const box = document.getElementById('chat-messages');
+    const typing = document.createElement('div');
+    typing.className = 'msg msg-ai typing thinking-dots';
+    typing.id = 'ai-typing';
+    typing.textContent = 'Groq AI กำลังพิมพ์';
+    box.appendChild(typing);
+    box.scrollTop = box.scrollHeight;
+
+    const context = getGameContextSnapshot();
+    let finished = false;
+
+    const complete = res => {
+        if (finished) return;
+        finished = true;
+        clearTimeout(chatTimer);
+        document.getElementById('ai-typing')?.remove();
+        button.disabled = false;
+        button.textContent = 'ส่ง';
+
+        if (res?.success && res.reply) {
+            if (res.keyUsed) setSourceBadge(`● GROQ (${res.keyUsed})`, false);
+            appendChatMessage('ai', res.reply);
+        } else {
+            setSourceBadge('● BOT FALLBACK', true);
+            appendChatMessage('ai', localBotChat(text));
+        }
+    };
+
+    chatTimer = setTimeout(() => complete(null), AI_TIMEOUT);
+
+    if (typeof google !== 'undefined' && google.script && google.script.run) {
+        google.script.run
+            .withSuccessHandler(complete)
+            .withFailureHandler(() => complete(null))
+            .chatWithGroqCheckers(board, text, chatHistory, context);
+    } else {
+        fetch(APPS_SCRIPT_URL, {
+            method: 'POST',
+            redirect: 'follow',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+                action: 'chat',
+                board,
+                userMessage: text,
+                chatHistory,
+                gameContext: context
+            })
+        })
+        .then(r => {
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            return r.json();
+        })
+        .then(complete)
+        .catch(() => complete(null));
+    }
+}
+
+document.getElementById('chat-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter') sendUserChat();
+});
+
+/* =====================================================
+8. MODE SWITCHING, RENDER & RESET
+===================================================== */
+
+function setMode(mode) {
+    if (mode !== 'BOT' && mode !== 'AI') return;
+    gameMode = mode;
+
+    document.getElementById('btn-bot').classList.toggle('active', mode === 'BOT');
+    document.getElementById('btn-ai').classList.toggle('active', mode === 'AI');
+    document.getElementById('opponent-label').textContent = mode === 'BOT' ? 'BOT · สีแดง' : 'Groq AI · สีแดง';
+    document.getElementById('chat-subtitle').textContent = mode === 'BOT' ? 'BOT Strategy Engine' : 'Groq AI Assistant';
+    setSourceBadge(mode === 'BOT' ? '● BOT ENGINE' : '● GROQ READY', false);
+
+    appendChatMessage(
+        'ai',
+        mode === 'BOT'
+            ? 'สลับเป็นโหมด BOT แล้วครับ ใช้ Minimax ค้นหาล่วงหน้า 5 ชั้นพร้อมประเมินความปลอดภัยของหมาก'
+            : 'สลับเป็นโหมด Groq AI แล้วครับ ป้ายด้านบนจะแจ้งสถานะการเชื่อมต่อจริง และฉันรับรู้สถานการณ์เกมและตาเดินล่าสุดแล้วครับ'
+    );
 }
 
 function render() {
-    const el = document.getElementById('board'); 
+    const el = document.getElementById('board');
     el.innerHTML = '';
+
     const allPossible = getAllPossible('p1', board);
     const hasCapture = allPossible.some(a => a.list.some(m => m.eat));
     const counts = countPieces(board);
-    
-    // Update Stats
-    document.getElementById('p1-count').innerText = counts.p1Total;
-    document.getElementById('p2-count').innerText = counts.p2Total;
-    document.getElementById('p1-stat').classList.toggle('active', turn === 'p1');
-    document.getElementById('p2-stat').classList.toggle('active', turn === 'p2');
 
-    for (let r=0; r<SIZE; r++) {
-        for (let c=0; c<SIZE; c++) {
+    document.getElementById('p1-count').textContent = counts.p1Total;
+    document.getElementById('p2-count').textContent = counts.p2Total;
+    document.getElementById('p1-stat').classList.toggle('active', turn === 'p1' && !gameOver);
+    document.getElementById('p2-stat').classList.toggle('active', turn === 'p2' && !gameOver);
+
+    for (let r = 0; r < SIZE; r++) {
+        for (let c = 0; c < SIZE; c++) {
             const cell = document.createElement('div');
-            cell.className = `cell ${(r+c)%2===0?'light':'dark'}`;
+            cell.className = `cell ${(r + c) % 2 === 0 ? 'light' : 'dark'}`;
+
+            if (lastMove && lastMove.from.r === r && lastMove.from.c === c) cell.classList.add('last-from');
+            if (lastMove && lastMove.to.r === r && lastMove.to.c === c) cell.classList.add('last-to');
+            if (selected?.r === r && selected?.c === c) cell.classList.add('selected-cell');
+
             const p = board[r][c];
             if (p) {
                 const pEl = document.createElement('div');
-                pEl.className = `piece ${p.p} ${p.king?'king':''}`;
+                pEl.className = `piece ${p.p} ${p.king ? 'king' : ''}`;
                 if (selected?.r === r && selected?.c === c) pEl.classList.add('selected');
-                if (turn === 'p1' && !isMultiJumping && hasCapture && allPossible.some(a => a.from.r === r && a.from.c === c)) pEl.classList.add('must-eat');
-                if (isMultiJumping && selected?.r === r && selected?.c === c) pEl.classList.add('must-eat');
+                if (
+                    turn === 'p1' &&
+                    !gameOver &&
+                    !isMultiJumping &&
+                    hasCapture &&
+                    allPossible.some(a => a.from.r === r && a.from.c === c)
+                ) {
+                    pEl.classList.add('must-eat');
+                }
+                if (isMultiJumping && selected?.r === r && selected?.c === c) {
+                    pEl.classList.add('must-eat');
+                }
                 cell.appendChild(pEl);
             }
+
             if (selected?.moves?.some(m => m.r === r && m.c === c)) {
-                const h = document.createElement('div'); h.className = 'hint'; cell.appendChild(h);
+                const h = document.createElement('div');
+                h.className = 'hint';
+                cell.appendChild(h);
             }
-            cell.onclick = () => handleCellClick(r, c);
+
+            const effect = boardEffects.find(x => x.r === r && x.c === c);
+            if (effect) {
+                const mark = document.createElement('div');
+                mark.className = 'capture-mark';
+                mark.textContent = effect.text;
+                cell.appendChild(mark);
+            }
+
+            cell.addEventListener('click', () => handleCellClick(r, c));
             el.appendChild(cell);
         }
     }
 }
 
 function resetGame() {
-    initBoard(); turn='p1'; selected=null; isMultiJumping = false;
-    document.getElementById('status').innerText = "ตาของคุณ (ขาว)";
+    clearPendingTimers();
+    initBoard();
+
+    turn = 'p1';
+    selected = null;
+    isMultiJumping = false;
+    gameOver = false;
+    gameOutcomeText = 'กำลังเล่นอยู่';
+    aiThinking = false;
+    lastMove = null;
+    boardEffects = [];
+    playerChainCaptures = 0;
+    aiChainCaptures = 0;
+    lastPlayerEvent = 'เริ่มเกมใหม่';
+    lastAiEvent = 'ยังไม่เดิน';
+    recentEvents = ['เริ่มเกมใหม่'];
+
+    setSourceBadge(gameMode === 'BOT' ? '● BOT ENGINE' : '● GROQ READY', false);
+    updateStatus('🟢 ตาของคุณ · สีขาว', 'normal');
+    document.getElementById('game-hint').textContent = 'เลือกหมากสีขาวเพื่อเริ่มเดิน';
+    appendChatMessage('ai', 'เริ่มเกมใหม่แล้วครับ ขอให้สนุกกับการแข่งขัน');
     render();
 }
 
-// Start Game
+function undoUnavailable() {
+    appendChatMessage('ai', 'ระบบย้อนกลับยังไม่ได้เปิดใช้งานในเวอร์ชันนี้ครับ');
+}
+
 initBoard();
-setTimeout(() => { document.getElementById('status').innerText = "ตาของคุณ (ขาว)"; render(); }, 100);
+render();
 </script>
 </body>
 </html>

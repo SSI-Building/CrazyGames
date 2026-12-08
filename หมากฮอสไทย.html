@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#111827">
-<title>Board Arena | Thai Checkers & Othello AI</title>
+<title>Board Arena | Thai Checkers, Othello & Chess AI</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 
@@ -22,6 +22,8 @@
     --gold:#F59E0B;
     --dark-square:#334155;
     --light-square:#E2E8F0;
+    --chess-dark:#475569;
+    --chess-light:#F1F5F9;
     --othello-cell:#0F766E;
     --othello-border:#115E59;
     --shadow:0 12px 35px rgba(15,23,42,.07);
@@ -99,11 +101,12 @@ button { cursor:pointer; }
     border-radius:12px;
     gap:4px;
     box-shadow:0 2px 8px rgba(15,23,42,.04);
+    flex-wrap:wrap;
 }
 
 .game-tab {
     border:0;
-    padding:7px 14px;
+    padding:7px 13px;
     border-radius:9px;
     background:transparent;
     color:var(--muted);
@@ -312,6 +315,14 @@ button { cursor:pointer; }
     padding:2px;
 }
 
+.board.chess-mode .cell.light {
+    background:var(--chess-light);
+}
+
+.board.chess-mode .cell.dark {
+    background:var(--chess-dark);
+}
+
 .cell {
     aspect-ratio:1;
     display:flex;
@@ -341,6 +352,11 @@ button { cursor:pointer; }
     box-shadow:inset 0 0 0 4px #FBBF24;
 }
 
+.board.chess-mode .cell.last-to {
+    background:#94A3B8;
+    box-shadow:inset 0 0 0 4px #FBBF24;
+}
+
 .cell.othello-cell.last-to {
     background:#0D9488;
     box-shadow:inset 0 0 0 3px #FBBF24;
@@ -349,6 +365,11 @@ button { cursor:pointer; }
 .cell.selected-cell {
     background:#475569;
     box-shadow:inset 0 0 0 4px #F59E0B;
+}
+
+.cell.in-check {
+    background:#FCA5A5 !important;
+    box-shadow:inset 0 0 0 4px #EF4444;
 }
 
 .piece {
@@ -387,6 +408,30 @@ button { cursor:pointer; }
     filter:drop-shadow(0 1px 1px rgba(0,0,0,.45));
 }
 
+.chess-piece {
+    font-size:clamp(24px,5.2vw,42px);
+    line-height:1;
+    position:relative;
+    z-index:2;
+    pointer-events:none;
+    transition:transform .15s;
+    user-select:none;
+}
+
+.chess-piece.p1 {
+    color:#FFFFFF;
+    text-shadow:0 2px 4px rgba(15,23,42,.75), 0 0 2px #0F172A;
+}
+
+.chess-piece.p2 {
+    color:#0F172A;
+    text-shadow:0 1px 2px rgba(255,255,255,.55);
+}
+
+.chess-piece.selected {
+    transform:translateY(-4px) scale(1.1);
+}
+
 .piece.selected {
     transform:translateY(-5px) scale(1.08);
     outline:3px solid #FBBF24;
@@ -406,8 +451,8 @@ button { cursor:pointer; }
 }
 
 .hint {
-    width:22%;
-    height:22%;
+    width:24%;
+    height:24%;
     background:#10B981;
     border:2px solid white;
     border-radius:50%;
@@ -415,6 +460,15 @@ button { cursor:pointer; }
     z-index:4;
     pointer-events:none;
     box-shadow:0 2px 7px rgba(0,0,0,.3);
+}
+
+.hint.capture-target {
+    width:78%;
+    height:78%;
+    background:transparent;
+    border:3px solid #EF4444;
+    border-radius:50%;
+    box-shadow:inset 0 0 0 2px rgba(255,255,255,.7);
 }
 
 .othello-hint {
@@ -801,13 +855,14 @@ button:focus-visible,input:focus-visible {
         <div class="brand-icon" id="brand-icon">♟</div>
         <div>
             <h1>Board Strategy Arena</h1>
-            <p id="brand-subtitle">Thai Checkers & Othello · AI Strategy Game</p>
+            <p id="brand-subtitle">Thai Checkers, Othello & Chess · AI Strategy Game</p>
         </div>
     </div>
     <div class="top-actions">
         <div class="game-selector" role="tablist" aria-label="เลือกเกม">
             <button class="game-tab active" id="tab-checkers" onclick="switchGame('CHECKERS')">♟ หมากฮอสไทย</button>
             <button class="game-tab" id="tab-othello" onclick="switchGame('OTHELLO')">⚫⚪ Othello</button>
+            <button class="game-tab" id="tab-chess" onclick="switchGame('CHESS')">♛ หมากรุก</button>
         </div>
         <button class="btn" id="sound-toggle">🔊 เสียง</button>
         <button class="btn btn-primary" onclick="resetGame()">↻ เกมใหม่</button>
@@ -913,7 +968,7 @@ button:focus-visible,input:focus-visible {
         </div>
     </div>
 
-    <div class="chat-note" id="chat-note">Thai Checkers & Othello · BOT / Groq AI</div>
+    <div class="chat-note" id="chat-note">Thai Checkers, Othello & Chess · BOT / Groq AI</div>
 
 </aside>
 </div>
@@ -934,7 +989,7 @@ const SIZE = 8;
 const DEPTH = 5;
 const AI_TIMEOUT = 10000;
 
-let activeGame = 'CHECKERS'; // 'CHECKERS' | 'OTHELLO'
+let activeGame = 'CHECKERS'; // 'CHECKERS' | 'OTHELLO' | 'CHESS'
 let board = [];
 let turn = 'p1';
 let selected = null;
@@ -1032,6 +1087,26 @@ function copyBoard(b) {
 }
 
 function countPieces(b) {
+    if (activeGame === 'CHESS') {
+        let p1Total = 0, p2Total = 0, p1Mat = 0, p2Mat = 0;
+        const weights = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+        for (let r = 0; r < SIZE; r++) {
+            for (let c = 0; c < SIZE; c++) {
+                const cell = b[r][c];
+                if (!cell) continue;
+                const w = weights[cell.type] || 0;
+                if (cell.p === 'p1') {
+                    p1Total++;
+                    p1Mat += w;
+                } else {
+                    p2Total++;
+                    p2Mat += w;
+                }
+            }
+        }
+        return { p1Total, p2Total, p1Mat, p2Mat };
+    }
+
     let p1Normal = 0, p1King = 0, p2Normal = 0, p2King = 0;
     for (let r = 0; r < SIZE; r++) {
         for (let c = 0; c < SIZE; c++) {
@@ -1065,6 +1140,32 @@ function pushEventLog(text) {
 
 function getGameContextSnapshot() {
     const counts = countPieces(board);
+
+    if (activeGame === 'CHESS') {
+        const p1Moves = getAllChessMoves('p1', board).length;
+        const p2Moves = getAllChessMoves('p2', board).length;
+        const diff = (counts.p2Mat || 0) - (counts.p1Mat || 0);
+        const advantage = diff > 2
+            ? 'ฝ่ายดำ (AI/BOT) ได้เปรียบด้านหมาก'
+            : (diff < -2 ? 'ฝ่ายขาว (ผู้เล่น) ได้เปรียบด้านหมาก' : 'รูปเกมหมากรุกสูสีกัน');
+
+        return {
+            game: 'Chess',
+            phase: gameOver ? 'จบเกมแล้ว' : 'กำลังเล่นอยู่',
+            outcome: gameOutcomeText,
+            turn: turn === 'p1' ? 'ตาของฝ่ายขาว (ผู้เล่น)' : 'ตาของฝ่ายดำ (AI/BOT)',
+            inCheck: {
+                p1: isKingInCheck('p1', board),
+                p2: isKingInCheck('p2', board)
+            },
+            advantage,
+            counts,
+            legalMovesCount: { p1: p1Moves, p2: p2Moves },
+            lastPlayerEvent,
+            lastAiEvent,
+            recentEvents: [...recentEvents]
+        };
+    }
 
     if (activeGame === 'OTHELLO') {
         const p1Moves = getOthelloValidMoves('p1', board).length;
@@ -1290,7 +1391,7 @@ function getOthelloStrategicAnalysis(move, index, player) {
 
     let posWeight = OTHELLO_WEIGHTS[move.r][move.c];
     if (guardCorner && !cornerStillEmpty) {
-        posWeight = 15; // ถ้ามุมถูกยึดไปแล้ว ช่องข้างมุมจะปลอดภัยขึ้น
+        posWeight = 15;
     }
 
     let strategyTag = 'โซนกลางกระดาน';
@@ -1427,7 +1528,535 @@ function getBestOthelloMove(moves) {
 }
 
 /* =====================================================
-GROQ AI ASSISTANT (รองรับทั้ง Checkers และ Othello)
+3C. CHESS ENGINE & AI
+===================================================== */
+
+const CHESS_GLYPHS = {
+    p1: { k: '♔', q: '♕', r: '♖', b: '♗', n: '♘', p: '♙' },
+    p2: { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' }
+};
+
+const CHESS_THAI_NAMES = {
+    k: 'คิง',
+    q: 'ควีน',
+    r: 'เรือ',
+    b: 'บิชอป',
+    n: 'ไนท์',
+    p: 'เบี้ย'
+};
+
+const CHESS_PIECE_VALUES = {
+    p: 100,
+    n: 320,
+    b: 330,
+    r: 500,
+    q: 900,
+    k: 20000
+};
+
+function initChessBoard() {
+    const backRank = ['r', 'n', 'b', 'q', 'k', 'b', 'n', 'r'];
+    board = Array(SIZE).fill(null).map(() => Array(SIZE).fill(null));
+
+    for (let c = 0; c < SIZE; c++) {
+        board[0][c] = { p: 'p2', type: backRank[c] };
+        board[1][c] = { p: 'p2', type: 'p' };
+        board[6][c] = { p: 'p1', type: 'p' };
+        board[7][c] = { p: 'p1', type: backRank[c] };
+    }
+}
+
+function getChessGlyph(piece) {
+    if (!piece) return '';
+    return CHESS_GLYPHS[piece.p]?.[piece.type] || '';
+}
+
+function isSquareAttackedBy(r, c, attacker, b) {
+    const pawnDir = attacker === 'p1' ? -1 : 1;
+    // เบี้ยโจมตีทแยงไปข้างหน้าของฝ่าย attacker ดังนั้นจาก (r,c) เบี้ยฝ่าย attacker จะอยู่แถว r - pawnDir
+    const pr = r - pawnDir;
+    if (pr >= 0 && pr < SIZE) {
+        for (const dc of [-1, 1]) {
+            const pc = c + dc;
+            if (pc >= 0 && pc < SIZE && b[pr][pc]?.p === attacker && b[pr][pc]?.type === 'p') {
+                return true;
+            }
+        }
+    }
+
+    const knightJumps = [
+        [-2, -1], [-2, 1], [-1, -2], [-1, 2],
+        [1, -2],  [1, 2],  [2, -1],  [2, 1]
+    ];
+    for (const [dr, dc] of knightJumps) {
+        const nr = r + dr, nc = c + dc;
+        if (nr >= 0 && nr < SIZE && nc >= 0 && nc < SIZE) {
+            if (b[nr][nc]?.p === attacker && b[nr][nc]?.type === 'n') return true;
+        }
+    }
+
+    const kingDirs = [
+        [-1, -1], [-1, 0], [-1, 1],
+        [0, -1],           [0, 1],
+        [1, -1],  [1, 0],  [1, 1]
+    ];
+    for (const [dr, dc] of kingDirs) {
+        const nr = r + dr, nc = c + dc;
+        if (nr >= 0 && nr < SIZE && nc >= 0 && nc < SIZE) {
+            if (b[nr][nc]?.p === attacker && b[nr][nc]?.type === 'k') return true;
+        }
+    }
+
+    const orthoDirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+    for (const [dr, dc] of orthoDirs) {
+        let nr = r + dr, nc = c + dc;
+        while (nr >= 0 && nr < SIZE && nc >= 0 && nc < SIZE) {
+            const cell = b[nr][nc];
+            if (cell) {
+                if (cell.p === attacker && (cell.type === 'r' || cell.type === 'q')) return true;
+                break;
+            }
+            nr += dr;
+            nc += dc;
+        }
+    }
+
+    const diagDirs = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
+    for (const [dr, dc] of diagDirs) {
+        let nr = r + dr, nc = c + dc;
+        while (nr >= 0 && nr < SIZE && nc >= 0 && nc < SIZE) {
+            const cell = b[nr][nc];
+            if (cell) {
+                if (cell.p === attacker && (cell.type === 'b' || cell.type === 'q')) return true;
+                break;
+            }
+            nr += dr;
+            nc += dc;
+        }
+    }
+
+    return false;
+}
+
+function findKingPos(player, b) {
+    for (let r = 0; r < SIZE; r++) {
+        for (let c = 0; c < SIZE; c++) {
+            if (b[r][c]?.p === player && b[r][c]?.type === 'k') {
+                return { r, c };
+            }
+        }
+    }
+    return null;
+}
+
+function isKingInCheck(player, b = board) {
+    const king = findKingPos(player, b);
+    if (!king) return false;
+    const enemy = player === 'p1' ? 'p2' : 'p1';
+    return isSquareAttackedBy(king.r, king.c, enemy, b);
+}
+
+function getPseudoChessMoves(r, c, b) {
+    const piece = b[r][c];
+    if (!piece) return [];
+    const moves = [];
+    const enemy = piece.p === 'p1' ? 'p2' : 'p1';
+
+    if (piece.type === 'p') {
+        const dir = piece.p === 'p1' ? -1 : 1;
+        const startRow = piece.p === 'p1' ? 6 : 1;
+        const promoRow = piece.p === 'p1' ? 0 : 7;
+
+        const r1 = r + dir;
+        if (r1 >= 0 && r1 < SIZE && !b[r1][c]) {
+            moves.push({ r: r1, c, promote: r1 === promoRow ? 'q' : null });
+            const r2 = r + dir * 2;
+            if (r === startRow && r2 >= 0 && r2 < SIZE && !b[r2][c]) {
+                moves.push({ r: r2, c, promote: null });
+            }
+        }
+
+        for (const dc of [-1, 1]) {
+            const nc = c + dc;
+            if (r1 >= 0 && r1 < SIZE && nc >= 0 && nc < SIZE) {
+                const target = b[r1][nc];
+                if (target && target.p === enemy) {
+                    moves.push({ r: r1, c: nc, capture: true, promote: r1 === promoRow ? 'q' : null });
+                }
+            }
+        }
+        return moves;
+    }
+
+    if (piece.type === 'n') {
+        const jumps = [
+            [-2, -1], [-2, 1], [-1, -2], [-1, 2],
+            [1, -2],  [1, 2],  [2, -1],  [2, 1]
+        ];
+        for (const [dr, dc] of jumps) {
+            const nr = r + dr, nc = c + dc;
+            if (nr >= 0 && nr < SIZE && nc >= 0 && nc < SIZE) {
+                const target = b[nr][nc];
+                if (!target) moves.push({ r: nr, c: nc });
+                else if (target.p === enemy) moves.push({ r: nr, c: nc, capture: true });
+            }
+        }
+        return moves;
+    }
+
+    if (piece.type === 'k') {
+        const dirs = [
+            [-1, -1], [-1, 0], [-1, 1],
+            [0, -1],           [0, 1],
+            [1, -1],  [1, 0],  [1, 1]
+        ];
+        for (const [dr, dc] of dirs) {
+            const nr = r + dr, nc = c + dc;
+            if (nr >= 0 && nr < SIZE && nc >= 0 && nc < SIZE) {
+                const target = b[nr][nc];
+                if (!target) moves.push({ r: nr, c: nc });
+                else if (target.p === enemy) moves.push({ r: nr, c: nc, capture: true });
+            }
+        }
+        return moves;
+    }
+
+    const slideDirs = [];
+    if (piece.type === 'r' || piece.type === 'q') {
+        slideDirs.push([-1, 0], [1, 0], [0, -1], [0, 1]);
+    }
+    if (piece.type === 'b' || piece.type === 'q') {
+        slideDirs.push([-1, -1], [-1, 1], [1, -1], [1, 1]);
+    }
+
+    for (const [dr, dc] of slideDirs) {
+        let nr = r + dr, nc = c + dc;
+        while (nr >= 0 && nr < SIZE && nc >= 0 && nc < SIZE) {
+            const target = b[nr][nc];
+            if (!target) {
+                moves.push({ r: nr, c: nc });
+            } else {
+                if (target.p === enemy) moves.push({ r: nr, c: nc, capture: true });
+                break;
+            }
+            nr += dr;
+            nc += dc;
+        }
+    }
+
+    return moves;
+}
+
+function getLegalChessMovesForCell(r, c, b = board) {
+    const piece = b[r][c];
+    if (!piece) return [];
+    const pseudo = getPseudoChessMoves(r, c, b);
+    return pseudo.filter(m => {
+        const nextB = copyBoard(b);
+        const movedPiece = { ...nextB[r][c] };
+        if (m.promote) movedPiece.type = m.promote;
+        nextB[m.r][m.c] = movedPiece;
+        nextB[r][c] = null;
+        return !isKingInCheck(piece.p, nextB);
+    });
+}
+
+function getAllChessMoves(player, b = board) {
+    const list = [];
+    for (let r = 0; r < SIZE; r++) {
+        for (let c = 0; c < SIZE; c++) {
+            if (b[r][c]?.p === player) {
+                const ms = getLegalChessMovesForCell(r, c, b);
+                for (const m of ms) {
+                    list.push({ from: { r, c }, to: m });
+                }
+            }
+        }
+    }
+    return list;
+}
+
+function executeChessMove(from, to, b = board, visual = false) {
+    const piece = b[from.r][from.c];
+    if (!piece) return false;
+
+    const target = b[to.r][to.c];
+    const isCapture = Boolean(target);
+    const moverName = CHESS_THAI_NAMES[piece.type] || piece.type;
+    const victimName = target ? (CHESS_THAI_NAMES[target.type] || target.type) : '';
+
+    const nextPiece = { ...piece };
+    let promoted = false;
+    if (to.promote) {
+        nextPiece.type = to.promote;
+        promoted = true;
+    }
+
+    b[to.r][to.c] = nextPiece;
+    b[from.r][from.c] = null;
+
+    if (visual) {
+        if (promoted) {
+            playTone('king');
+            addBoardEffect(to.r, to.c, '♕', 750);
+        } else if (isCapture) {
+            playTone('capture');
+            addBoardEffect(to.r, to.c, '✕', 600);
+        } else {
+            playTone('move');
+        }
+
+        lastMove = {
+            from: { ...from },
+            to: { r: to.r, c: to.c }
+        };
+
+        const sideLabel = piece.p === 'p1' ? 'ฝ่ายขาว' : 'ฝ่ายดำ';
+        let desc = `${sideLabel}เดิน${moverName} (${from.r},${from.c})->(${to.r},${to.c})`;
+        if (isCapture) desc += ` กิน${victimName}`;
+        if (promoted) desc += ' เปลี่ยนเป็นควีน';
+
+        if (piece.p === 'p1') {
+            lastPlayerEvent = desc;
+        } else {
+            lastAiEvent = desc;
+        }
+        pushEventLog(desc);
+    }
+
+    return true;
+}
+
+function evaluateChess(b) {
+    let score = 0;
+    for (let r = 0; r < SIZE; r++) {
+        for (let c = 0; c < SIZE; c++) {
+            const cell = b[r][c];
+            if (!cell) continue;
+            let val = CHESS_PIECE_VALUES[cell.type] || 0;
+            const centerBonus = (3.5 - Math.abs(3.5 - r)) * 4 + (3.5 - Math.abs(3.5 - c)) * 4;
+            val += centerBonus;
+            if (cell.type === 'p') {
+                const adv = cell.p === 'p2' ? r : (7 - r);
+                val += adv * 12;
+            }
+            score += cell.p === 'p2' ? val : -val;
+        }
+    }
+    return score;
+}
+
+function minimaxChess(b, depth, alpha, beta, isMaximizing) {
+    const player = isMaximizing ? 'p2' : 'p1';
+    const moves = getAllChessMoves(player, b);
+
+    if (moves.length === 0) {
+        if (isKingInCheck(player, b)) {
+            return isMaximizing ? (-50000 - depth * 100) : (50000 + depth * 100);
+        }
+        return 0;
+    }
+
+    if (depth === 0) {
+        return evaluateChess(b);
+    }
+
+    const ordered = [...moves].sort((a, bMove) => {
+        const capA = b[a.to.r][a.to.c] ? (CHESS_PIECE_VALUES[b[a.to.r][a.to.c].type] || 100) : 0;
+        const capB = b[bMove.to.r][bMove.to.c] ? (CHESS_PIECE_VALUES[b[bMove.to.r][bMove.to.c].type] || 100) : 0;
+        return capB - capA;
+    });
+
+    if (isMaximizing) {
+        let maxEval = -Infinity;
+        for (const m of ordered) {
+            const nb = copyBoard(b);
+            executeChessMove(m.from, m.to, nb, false);
+            const ev = minimaxChess(nb, depth - 1, alpha, beta, false);
+            maxEval = Math.max(maxEval, ev);
+            alpha = Math.max(alpha, ev);
+            if (beta <= alpha) break;
+        }
+        return maxEval;
+    } else {
+        let minEval = Infinity;
+        for (const m of ordered) {
+            const nb = copyBoard(b);
+            executeChessMove(m.from, m.to, nb, false);
+            const ev = minimaxChess(nb, depth - 1, alpha, beta, true);
+            minEval = Math.min(minEval, ev);
+            beta = Math.min(beta, ev);
+            if (beta <= alpha) break;
+        }
+        return minEval;
+    }
+}
+
+function getBestChessMove(moves) {
+    if (!moves || moves.length === 0) return null;
+    let bestScore = -Infinity;
+    let bestMove = moves[0];
+
+    for (const m of moves) {
+        const nb = copyBoard(board);
+        executeChessMove(m.from, m.to, nb, false);
+        const score = minimaxChess(nb, 2, -Infinity, Infinity, false);
+        if (score > bestScore) {
+            bestScore = score;
+            bestMove = m;
+        }
+    }
+    return bestMove;
+}
+
+function advanceChessTurnAfterMove(justMovedPlayer) {
+    const nextPlayer = justMovedPlayer === 'p1' ? 'p2' : 'p1';
+    const nextMoves = getAllChessMoves(nextPlayer, board);
+    const inCheck = isKingInCheck(nextPlayer, board);
+
+    if (nextMoves.length === 0) {
+        if (inCheck) {
+            if (nextPlayer === 'p1') {
+                finishGame('p2', 'รุกจน! ฝ่ายดำชนะ ♚');
+            } else {
+                finishGame('p1', 'รุกจน! คุณชนะ ♔');
+            }
+        } else {
+            finishGame('draw', 'เสมอแบบ Stalemate (ไม่มีตาเดินที่ถูกกฎหมาย) 🤝');
+        }
+        return true;
+    }
+
+    turn = nextPlayer;
+
+    if (turn === 'p2') {
+        aiThinking = true;
+        updateStatus(
+            inCheck
+                ? '⚠️ ฝ่ายดำถูกรุก! กำลังคิดตาแก้...'
+                : (gameMode === 'BOT' ? '♚ BOT กำลังวิเคราะห์...' : '♚ Groq AI กำลังคิดตาเดิน...'),
+            'red'
+        );
+        document.getElementById('game-hint').textContent = 'ฝ่ายดำกำลังเดิน';
+        render();
+        aiStepTimer = setTimeout(aiPlayChess, 550);
+    } else {
+        aiThinking = false;
+        playTone('turn');
+        if (aiAutoPlay) {
+            if (aiAutoPlayStopRequested) {
+                finishAIAutoPlayStop();
+                return false;
+            }
+            aiThinking = true;
+            updateStatus('🧠 Groq กำลังเลือกตาเดินฝ่ายขาว...', 'warning');
+            render();
+            aiAutoPlayTimer = setTimeout(() => {
+                if (aiAutoPlay && !aiAutoPlayStopRequested && !gameOver) {
+                    runAIAutoPlay();
+                }
+            }, 400);
+            return false;
+        }
+        updateStatus(
+            inCheck ? '⚠️ คิงของคุณถูกรุก! รีบป้องกันหรือย้ายคิง' : '🟢 ตาของคุณ · หมากรุกสีขาว',
+            inCheck ? 'warning' : 'normal'
+        );
+        document.getElementById('game-hint').textContent = 'เลือกตัวหมากสีขาวเพื่อเดิน';
+        render();
+    }
+
+    return false;
+}
+
+function aiPlayChess() {
+    if (gameOver || turn !== 'p2') return;
+    const moves = getAllChessMoves('p2', board);
+    if (moves.length === 0) {
+        advanceChessTurnAfterMove('p2');
+        return;
+    }
+
+    if (gameMode === 'BOT') {
+        setSourceBadge('● BOT ENGINE', false);
+        const best = getBestChessMove(moves);
+        executeChessMove(best.from, best.to, board, true);
+        render();
+        advanceChessTurnAfterMove('p2');
+        return;
+    }
+
+    setSourceBadge('● GROQ THINKING', false);
+
+    const candidates = moves.map((m, idx) => {
+        const piece = board[m.from.r][m.from.c];
+        const victim = board[m.to.r][m.to.c];
+        const nb = copyBoard(board);
+        executeChessMove(m.from, m.to, nb, false);
+        const givesCheck = isKingInCheck('p1', nb);
+
+        let desc = `${CHESS_THAI_NAMES[piece.type] || piece.type} (${m.from.r},${m.from.c}) -> (${m.to.r},${m.to.c})`;
+        if (victim) desc += ` [กิน${CHESS_THAI_NAMES[victim.type] || victim.type}]`;
+        if (m.to.promote) desc += ' [เปลี่ยนเป็นควีน]';
+        if (givesCheck) desc += ' [รุกคิงฝ่ายขาว]';
+
+        return {
+            index: idx,
+            description: desc,
+            from: m.from,
+            to: m.to
+        };
+    });
+
+    const context = getGameContextSnapshot();
+    let handled = false;
+
+    const handleResponse = res => {
+        if (handled || gameOver) return;
+        handled = true;
+        clearTimeout(aiTimer);
+
+        const idx = Number(res?.index);
+        if (res?.success === true && Number.isInteger(idx) && idx >= 0 && idx < moves.length) {
+            setSourceBadge(res.keyUsed ? `● GROQ (${res.keyUsed})` : '● GROQ AI', false);
+            const chosen = moves[idx];
+            executeChessMove(chosen.from, chosen.to, board, true);
+            render();
+            advanceChessTurnAfterMove('p2');
+        } else {
+            setSourceBadge('● BOT FALLBACK', true);
+            const best = getBestChessMove(moves);
+            executeChessMove(best.from, best.to, board, true);
+            render();
+            advanceChessTurnAfterMove('p2');
+        }
+    };
+
+    aiTimer = setTimeout(() => handleResponse({ error: 'หมดเวลาเชื่อมต่อ' }), AI_TIMEOUT);
+
+    fetch(APPS_SCRIPT_URL, {
+        method: 'POST',
+        redirect: 'follow',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+            action: 'chess_move',
+            board,
+            candidateMoves: candidates,
+            lastEvent: lastPlayerEvent,
+            gameContext: context,
+            player: 'b'
+        })
+    })
+    .then(r => {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+    })
+    .then(handleResponse)
+    .catch(err => handleResponse({ error: err.message || 'เครือข่ายผิดพลาด' }));
+}
+
+/* =====================================================
+GROQ AI ASSISTANT (รองรับ Checkers, Othello และ Chess)
 ===================================================== */
 
 let aiHintMove = null;
@@ -1446,6 +2075,30 @@ function isCornerCell(r, c) {
 }
 
 function getGroqAssistantCandidates() {
+    if (activeGame === 'CHESS') {
+        const moves = getAllChessMoves('p1', board);
+        return moves.map((m, index) => {
+            const piece = board[m.from.r][m.from.c];
+            const victim = board[m.to.r][m.to.c];
+            const nb = copyBoard(board);
+            executeChessMove(m.from, m.to, nb, false);
+            const givesCheck = isKingInCheck('p2', nb);
+
+            let desc = `${CHESS_THAI_NAMES[piece.type] || piece.type} (${m.from.r},${m.from.c}) -> (${m.to.r},${m.to.c})`;
+            if (victim) desc += ` กิน${CHESS_THAI_NAMES[victim.type] || victim.type}`;
+            if (m.to.promote) desc += ' เปลี่ยนเป็นควีน';
+            if (givesCheck) desc += ' รุกคิงฝ่ายดำ';
+
+            return {
+                index,
+                description: desc,
+                from: m.from,
+                to: m.to,
+                sequence: [{ from: m.from, to: m.to }]
+            };
+        });
+    }
+
     if (activeGame === 'OTHELLO') {
         const moves = getOthelloValidMoves('p1', board);
         return moves.map((m, index) => {
@@ -1528,8 +2181,15 @@ async function requestGroqAssistant(allowThinking = false) {
     hintButton.textContent = 'กำลังวิเคราะห์...';
     setSourceBadge('● GROQ ANALYZING', false);
 
-    const payloadAction = activeGame === 'OTHELLO' ? 'othello_assist' : 'assist';
-    const payloadPlayer = activeGame === 'OTHELLO' ? 'w' : 'p1';
+    let payloadAction = 'assist';
+    let payloadPlayer = 'p1';
+    if (activeGame === 'OTHELLO') {
+        payloadAction = 'othello_assist';
+        payloadPlayer = 'w';
+    } else if (activeGame === 'CHESS') {
+        payloadAction = 'chess_assist';
+        payloadPlayer = 'w';
+    }
 
     try {
         const response = await fetch(APPS_SCRIPT_URL, {
@@ -1544,6 +2204,8 @@ async function requestGroqAssistant(allowThinking = false) {
                 board: board,
                 candidateMoves: candidates.map(x => ({
                     description: x.description,
+                    from: x.from || null,
+                    to: x.to || null,
                     r: x.r,
                     c: x.c,
                     flips: x.flips,
@@ -1694,6 +2356,7 @@ function applyAIHintEffects(cell, r, c) {
     }
 
     if (
+        activeGame === 'CHECKERS' &&
         first.to.eat &&
         first.to.eat.r === r &&
         first.to.eat.c === c
@@ -1748,7 +2411,7 @@ function startAIAutoPlay() {
     clearAIHint(false);
     updateAIAssistantButtons();
 
-    const oppName = activeGame === 'OTHELLO' ? 'ฝ่ายดำ' : 'ฝ่ายแดง';
+    const oppName = activeGame === 'OTHELLO' ? 'ฝ่ายดำ' : (activeGame === 'CHESS' ? 'ฝ่ายดำ' : 'ฝ่ายแดง');
     appendChatMessage(
         'ai',
         `เริ่มโหมด AI เล่นแทนแล้วครับ ผมจะควบคุมฝ่ายขาวต่อเนื่อง ส่วน${oppName}ยังเล่นตามโหมดที่คุณเลือก`
@@ -1809,7 +2472,7 @@ function finishAIAutoPlayStop() {
                     : 'AI หยุดทำงานแล้ว เลือกหมากสีขาวเพื่อเดินต่อ';
         } else {
             updateStatus(
-                activeGame === 'OTHELLO' ? '⚫ หยุด AI แล้ว · ตาของฝ่ายดำ' : '🔴 หยุด AI แล้ว · ตาของฝ่ายแดง',
+                activeGame === 'OTHELLO' ? '⚫ หยุด AI แล้ว · ตาของฝ่ายดำ' : '🔴 หยุด AI แล้ว · ตาของฝ่ายตรงข้าม',
                 'red'
             );
         }
@@ -1874,6 +2537,23 @@ async function runAIAutoPlay() {
 
         render();
         advanceOthelloTurnAfterMove('p1');
+        return;
+    }
+
+    if (activeGame === 'CHESS') {
+        aiAutoPlaySequenceActive = true;
+        const step = candidate.sequence[0];
+        const ok = executeChessMove(step.from, step.to, board, true);
+        aiAutoPlaySequenceActive = false;
+
+        if (!ok) {
+            aiThinking = false;
+            stopAIAutoPlay();
+            return;
+        }
+
+        render();
+        advanceChessTurnAfterMove('p1');
         return;
     }
 
@@ -2275,6 +2955,10 @@ function finishOthelloByCount() {
 function checkGameOver() {
     if (gameOver) return true;
 
+    if (activeGame === 'CHESS') {
+        return false;
+    }
+
     if (activeGame === 'OTHELLO') {
         const p1Moves = getOthelloValidMoves('p1', board);
         const p2Moves = getOthelloValidMoves('p2', board);
@@ -2390,6 +3074,32 @@ function advanceOthelloTurnAfterMove(justMovedPlayer) {
 
 function handleCellClick(r, c) {
     if (gameOver || aiThinking || turn !== 'p1') return;
+
+    if (activeGame === 'CHESS') {
+        if (board[r][c]?.p === 'p1') {
+            const moves = getLegalChessMovesForCell(r, c, board);
+            selected = { r, c, moves };
+            updateStatus(moves.length ? 'เลือกช่องปลายทางของตัวหมาก...' : 'ตัวหมากนี้ไม่มีตาเดินที่ถูกกฎหมาย', 'normal');
+            render();
+            return;
+        }
+
+        if (selected) {
+            const m = selected.moves.find(x => x.r === r && x.c === c);
+            if (m) {
+                clearAIHint(false);
+                executeChessMove({ r: selected.r, c: selected.c }, m, board, true);
+                selected = null;
+                render();
+                advanceChessTurnAfterMove('p1');
+            } else {
+                selected = null;
+                updateStatus('🟢 ตาของคุณ · หมากรุกสีขาว', 'normal');
+                render();
+            }
+        }
+        return;
+    }
 
     if (activeGame === 'OTHELLO') {
         const flips = getOthelloFlips(r, c, 'p1', board);
@@ -2609,6 +3319,11 @@ function aiPlayOthello() {
 function aiPlay() {
     if (gameOver || turn !== 'p2') return;
 
+    if (activeGame === 'CHESS') {
+        aiPlayChess();
+        return;
+    }
+
     if (activeGame === 'OTHELLO') {
         aiPlayOthello();
         return;
@@ -2750,6 +3465,30 @@ function localBotChat(text) {
     const lower = text.toLowerCase();
     const counts = countPieces(board);
 
+    if (activeGame === 'CHESS') {
+        if (gameOver) {
+            return `เกมหมากรุกจบแล้วครับ (${gameOutcomeText}) · หมากคงเหลือ ขาว ${counts.p1Total} vs ดำ ${counts.p2Total}`;
+        }
+        if (lower.includes('ได้เปรียบ') || lower.includes('ใครชนะ')) {
+            if ((counts.p1Mat || 0) > (counts.p2Mat || 0)) {
+                return `ตอนนี้ฝ่ายขาวได้เปรียบด้านหมากครับ (ขาว ${counts.p1Total} ตัว / แต้ม ${counts.p1Mat} vs ดำ ${counts.p2Total} ตัว / แต้ม ${counts.p2Mat})`;
+            }
+            if ((counts.p2Mat || 0) > (counts.p1Mat || 0)) {
+                return `ตอนนี้ฝ่ายดำได้เปรียบด้านหมากครับ (ดำ ${counts.p2Total} ตัว / แต้ม ${counts.p2Mat} vs ขาว ${counts.p1Total} ตัว / แต้ม ${counts.p1Mat})`;
+            }
+            return `ตอนนี้แต้มหมากเท่ากันครับ (ขาว ${counts.p1Total} ตัว vs ดำ ${counts.p2Total} ตัว)`;
+        }
+        if (lower.includes('วิเคราะห์') || lower.includes('สถานการณ์')) {
+            const p1Moves = getAllChessMoves('p1', board).length;
+            const p2Moves = getAllChessMoves('p2', board).length;
+            return `สถานการณ์หมากรุกปัจจุบัน:\n• ฝ่ายขาว: ${counts.p1Total} ตัว (แต้ม ${counts.p1Mat}, ตาเดิน ${p1Moves} ตา)\n• ฝ่ายดำ: ${counts.p2Total} ตัว (แต้ม ${counts.p2Mat}, ตาเดิน ${p2Moves} ตา)\n• ล่าสุด: ${lastPlayerEvent}`;
+        }
+        if (lower.includes('แนะนำ') || lower.includes('เดิน')) {
+            return 'แนะนำให้คุมโซนกลางกระดาน (e4/d4) พัฒนาไนท์และบิชอปออกมาก่อน และระวังไม่ให้คิงถูกรุกหรือปล่อยตัวหมากสำคัญไว้โดยไม่มีตัวคุ้มกันครับ';
+        }
+        return `รับทราบครับ · หมากรุก ขาว ${counts.p1Total} vs ดำ ${counts.p2Total} · ล่าสุด: ${lastPlayerEvent}`;
+    }
+
     if (activeGame === 'OTHELLO') {
         if (gameOver) {
             return `เกม Othello จบแล้วครับ (${gameOutcomeText}) · คะแนน ขาว ${counts.p1Total} vs ดำ ${counts.p2Total}`;
@@ -2859,7 +3598,9 @@ function sendUserChat() {
 
     chatTimer = setTimeout(() => complete(null), AI_TIMEOUT);
 
-    const chatAction = activeGame === 'OTHELLO' ? 'othello_chat' : 'chat';
+    let chatAction = 'chat';
+    if (activeGame === 'OTHELLO') chatAction = 'othello_chat';
+    else if (activeGame === 'CHESS') chatAction = 'chess_chat';
 
     if (activeGame === 'CHECKERS' && typeof google !== 'undefined' && google.script && google.script.run) {
         google.script.run
@@ -2898,21 +3639,28 @@ document.getElementById('chat-input').addEventListener('keydown', e => {
 
 function updateGameHeaderUI() {
     const isOthello = activeGame === 'OTHELLO';
+    const isChess = activeGame === 'CHESS';
 
-    document.getElementById('tab-checkers').classList.toggle('active', !isOthello);
+    document.getElementById('tab-checkers').classList.toggle('active', activeGame === 'CHECKERS');
     document.getElementById('tab-othello').classList.toggle('active', isOthello);
+    document.getElementById('tab-chess').classList.toggle('active', isChess);
 
-    document.getElementById('brand-icon').textContent = isOthello ? '⚫' : '♟';
-    document.getElementById('game-title').textContent = isOthello ? '⚫⚪ Othello (Reversi)' : '♟ หมากฮอสไทย';
-    document.getElementById('p2-avatar').textContent = isOthello ? '⚫' : '🔴';
+    document.getElementById('brand-icon').textContent = isChess ? '♛' : (isOthello ? '⚫' : '♟');
+    document.getElementById('game-title').textContent = isChess
+        ? '♛ หมากรุกสากล (Chess)'
+        : (isOthello ? '⚫⚪ Othello (Reversi)' : '♟ หมากฮอสไทย');
 
-    const oppColor = isOthello ? 'สีดำ' : 'สีแดง';
+    document.getElementById('p1-avatar').textContent = isChess ? '♔' : '⚪';
+    document.getElementById('p1-label').textContent = isChess ? 'คุณ · ฝ่ายขาว' : 'คุณ · สีขาว';
+
+    document.getElementById('p2-avatar').textContent = isChess ? '♚' : (isOthello ? '⚫' : '🔴');
+    const oppColor = isChess ? 'ฝ่ายดำ' : (isOthello ? 'สีดำ' : 'สีแดง');
     document.getElementById('opponent-label').textContent =
         gameMode === 'BOT' ? `BOT · ${oppColor}` : `Groq AI · ${oppColor}`;
 }
 
 function switchGame(game) {
-    if (game !== 'CHECKERS' && game !== 'OTHELLO') return;
+    if (game !== 'CHECKERS' && game !== 'OTHELLO' && game !== 'CHESS') return;
     if (activeGame === game) return;
 
     activeGame = game;
@@ -2924,7 +3672,7 @@ function setMode(mode) {
     if (mode !== 'BOT' && mode !== 'AI') return;
     gameMode = mode;
 
-    const oppColor = activeGame === 'OTHELLO' ? 'สีดำ' : 'สีแดง';
+    const oppColor = activeGame === 'CHESS' ? 'ฝ่ายดำ' : (activeGame === 'OTHELLO' ? 'สีดำ' : 'สีแดง');
     document.getElementById('btn-bot').classList.toggle('active', mode === 'BOT');
     document.getElementById('btn-ai').classList.toggle('active', mode === 'AI');
     document.getElementById('opponent-label').textContent = mode === 'BOT' ? `BOT · ${oppColor}` : `Groq AI · ${oppColor}`;
@@ -2943,12 +3691,64 @@ function render() {
     const el = document.getElementById('board');
     el.innerHTML = '';
     el.classList.toggle('othello-mode', activeGame === 'OTHELLO');
+    el.classList.toggle('chess-mode', activeGame === 'CHESS');
 
     const counts = countPieces(board);
     document.getElementById('p1-count').textContent = counts.p1Total;
     document.getElementById('p2-count').textContent = counts.p2Total;
     document.getElementById('p1-stat').classList.toggle('active', turn === 'p1' && !gameOver);
     document.getElementById('p2-stat').classList.toggle('active', turn === 'p2' && !gameOver);
+
+    if (activeGame === 'CHESS') {
+        const p1KingPos = isKingInCheck('p1', board) ? findKingPos('p1', board) : null;
+        const p2KingPos = isKingInCheck('p2', board) ? findKingPos('p2', board) : null;
+
+        for (let r = 0; r < SIZE; r++) {
+            for (let c = 0; c < SIZE; c++) {
+                const cell = document.createElement('div');
+                cell.className = `cell ${(r + c) % 2 === 0 ? 'light' : 'dark'}`;
+
+                if (lastMove && lastMove.from.r === r && lastMove.from.c === c) cell.classList.add('last-from');
+                if (lastMove && lastMove.to.r === r && lastMove.to.c === c) cell.classList.add('last-to');
+                if (selected?.r === r && selected?.c === c) cell.classList.add('selected-cell');
+                if (
+                    (p1KingPos && p1KingPos.r === r && p1KingPos.c === c) ||
+                    (p2KingPos && p2KingPos.r === r && p2KingPos.c === c)
+                ) {
+                    cell.classList.add('in-check');
+                }
+                applyAIHintEffects(cell, r, c);
+
+                const p = board[r][c];
+                if (p) {
+                    const pEl = document.createElement('div');
+                    pEl.className = `chess-piece ${p.p}`;
+                    if (selected?.r === r && selected?.c === c) pEl.classList.add('selected');
+                    pEl.textContent = getChessGlyph(p);
+                    cell.appendChild(pEl);
+                }
+
+                const targetMove = selected?.moves?.find(m => m.r === r && m.c === c);
+                if (targetMove) {
+                    const h = document.createElement('div');
+                    h.className = targetMove.capture ? 'hint capture-target' : 'hint';
+                    cell.appendChild(h);
+                }
+
+                const effect = boardEffects.find(x => x.r === r && x.c === c);
+                if (effect) {
+                    const mark = document.createElement('div');
+                    mark.className = 'capture-mark';
+                    mark.textContent = effect.text;
+                    cell.appendChild(mark);
+                }
+
+                cell.addEventListener('click', () => handleCellClick(r, c));
+                el.appendChild(cell);
+            }
+        }
+        return;
+    }
 
     if (activeGame === 'OTHELLO') {
         const validP1Moves = (turn === 'p1' && !gameOver && !aiThinking)
@@ -3047,7 +3847,9 @@ function render() {
 function resetGame(fromSwitch = false) {
     clearPendingTimers();
 
-    if (activeGame === 'OTHELLO') {
+    if (activeGame === 'CHESS') {
+        initChessBoard();
+    } else if (activeGame === 'OTHELLO') {
         initOthelloBoard();
     } else {
         initCheckersBoard();
@@ -3087,16 +3889,20 @@ function resetGame(fromSwitch = false) {
     setSourceBadge(gameMode === 'BOT' ? '● BOT ENGINE' : '● GROQ READY', false);
     updateStatus('🟢 ตาของคุณ · สีขาว', 'normal');
     document.getElementById('game-hint').textContent =
-        activeGame === 'OTHELLO'
-            ? 'คลิกช่องที่มีจุดสีขาวเพื่อวางหมากหนีบฝ่ายดำ'
-            : 'เลือกหมากสีขาวเพื่อเริ่มเดิน';
+        activeGame === 'CHESS'
+            ? 'เลือกตัวหมากสีขาวเพื่อเริ่มเดินหมากรุก'
+            : (activeGame === 'OTHELLO'
+                ? 'คลิกช่องที่มีจุดสีขาวเพื่อวางหมากหนีบฝ่ายดำ'
+                : 'เลือกหมากสีขาวเพื่อเริ่มเดิน');
 
     if (fromSwitch) {
         appendChatMessage(
             'ai',
-            activeGame === 'OTHELLO'
-                ? 'เปลี่ยนเป็นเกม Othello (Reversi) แล้วครับ คุณเล่นสีขาว วางหมากเพื่อหนีบสีดำให้เป็นสีขาวทั้งแถว'
-                : 'เปลี่ยนเป็นเกม หมากฮอสไทย แล้วครับ เลือกหมากสีขาวเพื่อเริ่มเดินได้เลย'
+            activeGame === 'CHESS'
+                ? 'เปลี่ยนเป็นเกม หมากรุกสากล (Chess) แล้วครับ คุณเล่นฝ่ายขาว เดินหมากเพื่อรุกจนคิงฝ่ายดำได้เลยครับ'
+                : (activeGame === 'OTHELLO'
+                    ? 'เปลี่ยนเป็นเกม Othello (Reversi) แล้วครับ คุณเล่นสีขาว วางหมากเพื่อหนีบสีดำให้เป็นสีขาวทั้งแถว'
+                    : 'เปลี่ยนเป็นเกม หมากฮอสไทย แล้วครับ เลือกหมากสีขาวเพื่อเริ่มเดินได้เลย')
         );
     } else {
         appendChatMessage('ai', 'เริ่มเกมใหม่แล้วครับ ขอให้สนุกกับการแข่งขัน');

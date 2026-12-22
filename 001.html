@@ -178,10 +178,23 @@ details.panel[open] summary::after{content:"－"}
 #profilePage #tones button:nth-child(n+5):nth-child(-n+7){color:#10231d}
 #profilePage #tones button:nth-child(8){background:linear-gradient(135deg,#ffffff55,#ffffff0d);text-shadow:0 1px 4px #000}
 /* กระจกใส */
-.clear .card:not(.menu),.clear .menu .row,.clear nav,.clear .tabs{backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid #ffffff40}
-.clear nav,.clear .tabs{background:#0006}
+.clear .card:not(.menu),.clear .menu .row,.clear nav,.clear .tabs{border:1px solid #ffffff40}
+.clear nav,.clear .tabs{background:#0004}
 .clear main{text-shadow:0 1px 4px #000a}
 .clear{--muted:#dce7e2!important}
+
+/* แก้สีตัวอักษรบนโทนสว่าง และปุ่มลบรูป */
+.hero p{color:var(--muted)}
+nav button:not(.active){color:var(--muted)}
+.wall-actions .ghost{white-space:nowrap}
+
+/* พื้นผิวทุกชิ้นใช้ความโปร่งใสค่าเดียวกัน (ปุ่มหลักและแท็บที่เลือกยังทึบ) */
+.card:not(.menu),.menu .row,.tabs,nav,.avatar,.bell,.back,.ghost,input:not([type=range]):not([type=color]),select,textarea,
+.clear .card:not(.menu),.clear .menu .row,.clear nav,.clear .tabs{background:var(--glass)!important}
+.card:not(.menu),.menu .row,.tabs,nav,.when,.bell,.back,.ghost,.clear .card:not(.menu),.clear .menu .row,.clear nav,.clear .tabs{border:1px solid var(--line)!important;box-shadow:none!important}
+select option{background:var(--card)}
+.tabs,nav,main{text-shadow:var(--when-shadow,none)}
+.primary,.tabs [aria-pressed=true],nav .active{text-shadow:none}
 </style>
 </head>
 <body>
@@ -264,7 +277,7 @@ details.panel[open] summary::after{content:"－"}
       </div>
       <input id="bgFile" type="file" accept="image/*" onchange="pickBg(this)" hidden>
       <label class="custom-row" for="seeThrough"><span>ความโปร่งใส</span><output id="seeText">12%</output></label>
-      <input type="range" id="seeThrough" min="0" max="80" step="1" value="12" oninput="setTheme({see:+this.value})">
+      <input type="range" id="seeThrough" min="0" max="100" step="1" value="12" oninput="setTheme({see:+this.value})">
     </div>
     <div id="tabCustom" hidden>
       <div class="custom-grid">
@@ -452,21 +465,22 @@ function setTheme(change){
   while(lum(a)<.22)a=mix(a,.12);
   while(lum(a2)<.22)a2=mix(a2,.12);
   const light=lum(theme.bg)>.42;
-  theme.see=Number.isFinite(theme.see)?clamp(theme.see,0,80):DEFAULT.see;
+  theme.see=Number.isFinite(theme.see)?clamp(theme.see,0,100):DEFAULT.see;
   $('seeThrough').value=theme.see;
   $('seeText').textContent=theme.see+'%';
   const alpha=Math.round((100-theme.see)*2.55).toString(16).padStart(2,'0');
   const clear=theme.tone===7; // โทนโปร่งใส
-  const faded=clear||theme.see>35; // โปร่งมากแล้วใช้ตัวอักษรขาวพร้อมเงาให้อ่านออก
+  const faded=theme.see>35; // โปร่งมากแล้วใช้ตัวอักษรขาวพร้อมเงาให้อ่านออก
   const root=document.documentElement.style;
   document.documentElement.classList.toggle('clear',clear);
   root.colorScheme=light?'light':'dark';
   root.setProperty('--brand-text',light?mix(a,.55,0):a);
-  root.setProperty('--veil1',light?'#ffffff80':clear?'#0000':'#0008');
-  root.setProperty('--veil2',light?'#ffffffa6':clear?'#0004':'#000b');
+  const veil=(rgb,max)=>rgb+Math.round(max*(1-theme.see/100)).toString(16).padStart(2,'0');
+  root.setProperty('--veil1',clear?'#0000':light?veil('#ffffff',150):veil('#000000',155));
+  root.setProperty('--veil2',clear?'#0000':light?veil('#ffffff',190):veil('#000000',210));
   Object.entries({'--brand':a,'--brand2':a2,'--brand-ink':lum(a)>.36?'#06281c':'#ffffff',
-    '--bg':theme.bg,'--card':theme.card,'--glass':clear?'#ffffff'+Math.round((100-theme.see)*.5).toString(16).padStart(2,'0'):theme.card+alpha,
-    '--when1':a+(clear?'40':alpha),'--when2':a2+(clear?'40':alpha),
+    '--bg':theme.bg,'--card':theme.card,'--glass':theme.card+alpha,
+    '--when1':a+alpha,'--when2':a2+alpha,
     '--when-ink':faded?(light?'#10231d':'#ffffff'):lum(a)>.36?'#06281c':'#ffffff',
     '--when-shadow':faded?(light?'0 1px 6px #fffc':'0 1px 6px #000c'):'none',
     '--ink':light?'#10231d':'#eef7f2','--muted':light?'#4c635a':'#93aba0',
@@ -556,7 +570,7 @@ function removeBg(){
 try{setBg(localStorage.getItem(BG_KEY))}catch(e){}
 const swatch=(v,color,name,call)=>`<button type="button" data-v="${v}" style="--s:${color}" aria-label="${name}" onclick="setTheme(${call})"></button>`;
 $('accents').innerHTML=ACCENTS.map(([c,n])=>swatch(c,c,n,`{accent:'${c}',accent2:mix('${c}',.48)}`)).join('');
-$('tones').innerHTML=TONES.map(([,card,n],i)=>swatch(i,i<4?card:TONES[i][0],n,`{tone:${i}}`)).join('');
+$('tones').innerHTML=TONES.map(([,card,n],i)=>swatch(i,i<4?card:TONES[i][0],n,i===7?'{tone:7,see:70}':`{tone:${i}}`)).join('');
 try{theme={...DEFAULT,...JSON.parse(localStorage.getItem(THEME_KEY))}}catch(e){}
 setTheme({});
 tick();setInterval(tick,1000);render();initLiff();
